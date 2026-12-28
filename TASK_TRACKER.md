@@ -15,8 +15,8 @@ when its acceptance criteria pass and the developer has run/checked it.
 | ID | Task | Phase | Status | Depends on |
 |---|---|---|---|---|
 | P0-01 | Docs, contract and tracker approval | 0 | Completed | — |
-| P1-BE-01 | Backend skeleton and quality gates | 1 | Review | P0-01 |
-| P1-BE-02 | Database and Alembic foundation | 1 | Pending | P1-BE-01 |
+| P1-BE-01 | Backend skeleton and quality gates | 1 | Completed | P0-01 |
+| P1-BE-02 | Database and Alembic foundation | 1 | Review | P1-BE-01 |
 | P1-BE-03 | Companion auth, sessions and password reset CLI | 1 | Pending | P1-BE-02 |
 | P1-BE-04 | Profiles, draft setup, expiry and settings | 1 | Pending | P1-BE-03 |
 | P1-BE-05 | Elder codes, consent and session replacement | 1 | Pending | P1-BE-04 |
@@ -80,9 +80,11 @@ Acceptance criteria:
 
 ## Phase 1 — backend
 
-### P1-BE-01 — Backend skeleton and quality gates (Review)
+### P1-BE-01 — Backend skeleton and quality gates (Completed)
 
-Branch: `feat/p1-be-01-backend-skeleton` (not committed yet).
+Branch: `feat/p1-be-01-backend-skeleton` (commits `05caec0`, `8c9d611`).
+Developer approved moving on to `P1-BE-02`; backend tests/lint/compose verified
+locally. CI workflow is present but GitHub CI has not run yet.
 
 - [x] FastAPI app starts with `/health` and `/api/v1` router skeleton.
 - [x] Pydantic settings from env; `.env.example` lists names only; no secrets.
@@ -94,19 +96,27 @@ Branch: `feat/p1-be-01-backend-skeleton` (not committed yet).
 - [ ] CI workflow `.github/workflows/ci.yml` added; not yet run on GitHub.
 - [x] No phase 2/3 modules or unused services scaffolded.
 
-### P1-BE-02 — Database and Alembic foundation
+### P1-BE-02 — Database and Alembic foundation (Review)
 
-- [ ] Alembic migration creates phase 1 tables from contract section 5,
+Branch: `feat/p1-be-02-database-alembic` (not committed yet).
+
+- [x] Alembic migration creates phase 1 tables from contract section 5,
       including `care_profiles.dose_generated_through` and
       `dose_events.pre_confirm_status`.
-- [ ] UUID PKs, UTC timestamps, check constraints (including
+- [x] UUID PKs, UTC timestamps, check constraints (including
       `dose_generated_through` null iff pending, `pre_confirm_status`,
       `confirmation_timing` and `confirmed_at` iff confirmed,
       `snoozed_until` iff snoozed) and partial unique indexes (compartment,
       non-cancelled dose) exist and are tested.
-- [ ] Async SQLAlchemy session/dependency works; test database strategy works.
-- [ ] `upgrade head` and `downgrade base` verified on an empty database.
-- [ ] No app behavior yet beyond health and migrations.
+- [x] Async SQLAlchemy session/dependency works; test database strategy works.
+- [x] `upgrade head` and `downgrade base` verified on an empty database.
+- [x] No app behavior yet beyond health and migrations.
+
+Local verification: 28 pytest tests pass; `ruff check` and `ruff format
+--check` pass; `alembic upgrade head`, `downgrade base`, `upgrade head` and
+`alembic check` pass on PostgreSQL 16 via Compose (db host port 5433 to avoid
+clashing with a local PostgreSQL service). Docker image rebuilt and health
+check passed.
 
 ### P1-BE-03 — Companion auth, sessions and password reset CLI
 
