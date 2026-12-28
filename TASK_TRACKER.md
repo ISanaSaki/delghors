@@ -120,7 +120,7 @@ check passed.
 
 ### P1-BE-03 — Companion auth, sessions and password reset CLI (Review)
 
-Branch: `feat/p1-be-03-companion-auth` (not committed yet).
+Branch: `feat/p1-be-03-companion-auth` (commit `a2973e1`).
 
 - [x] Register, login, refresh, logout, me match contract A1, A2, A4–A6 for
       companion accounts.
