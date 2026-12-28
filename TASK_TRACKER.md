@@ -16,8 +16,8 @@ when its acceptance criteria pass and the developer has run/checked it.
 |---|---|---|---|---|
 | P0-01 | Docs, contract and tracker approval | 0 | Completed | — |
 | P1-BE-01 | Backend skeleton and quality gates | 1 | Completed | P0-01 |
-| P1-BE-02 | Database and Alembic foundation | 1 | Review | P1-BE-01 |
-| P1-BE-03 | Companion auth, sessions and password reset CLI | 1 | Pending | P1-BE-02 |
+| P1-BE-02 | Database and Alembic foundation | 1 | Completed | P1-BE-01 |
+| P1-BE-03 | Companion auth, sessions and password reset CLI | 1 | Review | P1-BE-02 |
 | P1-BE-04 | Profiles, draft setup, expiry and settings | 1 | Pending | P1-BE-03 |
 | P1-BE-05 | Elder codes, consent and session replacement | 1 | Pending | P1-BE-04 |
 | P1-BE-06 | Consent revoke, re-grant and warnings | 1 | Pending | P1-BE-05 |
@@ -96,9 +96,9 @@ locally. CI workflow is present but GitHub CI has not run yet.
 - [ ] CI workflow `.github/workflows/ci.yml` added; not yet run on GitHub.
 - [x] No phase 2/3 modules or unused services scaffolded.
 
-### P1-BE-02 — Database and Alembic foundation (Review)
+### P1-BE-02 — Database and Alembic foundation (Completed)
 
-Branch: `feat/p1-be-02-database-alembic` (not committed yet).
+Branch: `feat/p1-be-02-database-alembic` (commit `1d6bac6`).
 
 - [x] Alembic migration creates phase 1 tables from contract section 5,
       including `care_profiles.dose_generated_through` and
@@ -118,20 +118,22 @@ Local verification: 28 pytest tests pass; `ruff check` and `ruff format
 clashing with a local PostgreSQL service). Docker image rebuilt and health
 check passed.
 
-### P1-BE-03 — Companion auth, sessions and password reset CLI
+### P1-BE-03 — Companion auth, sessions and password reset CLI (Review)
 
-- [ ] Register, login, refresh, logout, me match contract A1, A2, A4–A6 for
+Branch: `feat/p1-be-03-companion-auth` (not committed yet).
+
+- [x] Register, login, refresh, logout, me match contract A1, A2, A4–A6 for
       companion accounts.
-- [ ] Argon2id hashing; username normalized and unique; password rules enforced.
-- [ ] 15-minute access token bound to a server-side session checked per request.
-- [ ] Companion refresh rotates `dg_refresh` (`HttpOnly`, `Secure` outside
+- [x] Argon2id hashing; username normalized and unique; password rules enforced.
+- [x] 15-minute access token bound to a server-side session checked per request.
+- [x] Companion refresh rotates `dg_refresh` (`HttpOnly`, `Secure` outside
       local, `Max-Age=2592000`) and `dg_csrf`; CSRF double-submit on
       refresh/logout; reuse of a rotated-out token revokes the session; 30-day
       expiry.
-- [ ] Login/register rate limits return `429` with `Retry-After`.
-- [ ] Audit rows for registration and failed/successful security events as
+- [x] Login/register rate limits return `429` with `Retry-After`.
+- [x] Audit rows for registration and failed/successful security events as
       defined.
-- [ ] Admin CLI `python -m app.cli reset-companion-password --username <user>`
+- [x] Admin CLI `python -m app.cli reset-companion-password --username <user>`
       in `backend/app/cli.py`: prompts twice with echo off, enforces 8..128
       characters, never accepts the password in argv/env, exits non-zero
       without changes for unknown user or weak/mismatched password; on success
@@ -139,9 +141,15 @@ check passed.
       (`admin_password_reset`), writes `companion.password_reset` (actor
       `system`, target user id, `meta={"via": "admin_cli"}`, no username,
       password or token), rolls back if audit fails, and prints no secrets.
-- [ ] No public password-reset endpoint, reset link or reset token exists.
-- [ ] Tests cover every success, error and revoked-session path, including CLI
+- [x] No public password-reset endpoint, reset link or reset token exists.
+- [x] Tests cover every success, error and revoked-session path, including CLI
       service success, unknown user, weak password, mismatch and rollback.
+
+Local verification: 71 pytest tests pass (including auth API integration,
+security/rate-limit unit tests, and CLI/service rollback tests); `ruff check`
+and `ruff format --check` pass; Docker API image rebuilt, `/health` returned
+`ok`, the five auth paths appear in `/openapi.json`, and
+`docker compose exec -T api python -m app.cli --help` works.
 
 ### P1-BE-04 — Profiles, draft setup, expiry and settings
 

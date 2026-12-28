@@ -3,8 +3,8 @@
 وب‌اپ فارسی برای مدیریت دارو و نوبت دکتر سالمندان، همراه با خانواده‌شان.
 
 **وضعیت:** قرارداد تأیید شده و فاز ۱ در جریان است. اسکلت بک‌اند
-(`P1-BE-01`) و پایه‌ی دیتابیس و Alembic (`P1-BE-02`) آماده است؛
-رابط کاربری هنوز نوشته نشده است.
+(`P1-BE-01`)، پایه‌ی دیتابیس و Alembic (`P1-BE-02`) و احراز هویت همراه
+(`P1-BE-03`) آماده‌اند؛ رابط کاربری هنوز نوشته نشده است.
 
 - Backend: FastAPI, PostgreSQL
 - Frontend: React, TypeScript
@@ -45,10 +45,31 @@ docker compose -f ..\docker-compose.yml up -d db
 
 سلامت سرویس: `http://localhost:8000/health`
 
+## احراز هویت همراه
+
+مسیرهای احراز هویت زیر `/api/v1/auth` هستند: ثبت‌نام
+(`POST /companion/register`)، ورود (`POST /companion/login`)، تازه‌سازی
+(`POST /refresh`)، خروج (`POST /logout`) و اطلاعات نشست (`GET /me`).
+نشست با access token پانزده‌دقیقه‌ای و کوکی چرخشی `dg_refresh` (سی روز)
+مدیریت می‌شود؛ `refresh` و `logout` هدر `X-CSRF-Token` برابر کوکی
+`dg_csrf` می‌خواهند.
+
+بازیابی رمز عبور از طریق کاربر خودکار انجام نمی‌شود و هیچ مسیر عمومی برای
+آن وجود ندارد. اپراتور سرور با دستور زیر (بدون ارسال رمز در آرگومان یا
+متغیر محیطی) رمز جدید را دو بار با ورودی مخفی می‌گیرد، رمز را عوض می‌کند و
+همه‌ی نشست‌های همراه آن کاربر را باطل می‌کند:
+
+```powershell
+docker compose exec api python -m app.cli reset-companion-password --username <username>
+# یا در محیط مجازی بک‌اند:
+.\.venv\Scripts\python.exe -m app.cli reset-companion-password --username <username>
+```
+
 ## اجرا با Docker Compose
 
 ```powershell
 docker compose up --build -d
+docker compose exec api alembic upgrade head
 curl.exe http://localhost:8000/health
 docker compose down
 ```
