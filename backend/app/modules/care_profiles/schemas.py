@@ -182,3 +182,26 @@ class ConsentAcceptResponse(BaseModel):
 
 class ConsentRejectResponse(BaseModel):
     decision: Literal["reject"]
+
+
+class CompanionSummary(BaseModel):
+    id: UUID
+    username: str
+    display_name: str
+
+
+class CompanionLinkView(BaseModel):
+    id: UUID
+    care_profile_id: UUID
+    companion: CompanionSummary
+    role: Literal["manager", "viewer"]
+    status: Literal["setup", "active", "revoked"]
+    is_creator: bool
+    consent_granted_at: UtcDatetime | None
+    consent_revoked_at: UtcDatetime | None
+    created_at: UtcDatetime
+
+
+class PaginatedCompanionLinks(BaseModel):
+    items: list[CompanionLinkView]
+    meta: PaginationMeta

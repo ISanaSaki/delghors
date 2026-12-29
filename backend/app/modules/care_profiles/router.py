@@ -5,18 +5,21 @@ from fastapi import APIRouter, Query, Response, status
 
 from app.api.v1.deps import AppSettings, CurrentAuth, DbSession, Now
 from app.modules.auth.cookies import clear_auth_cookies
+from app.modules.care_profiles import companions as companions_service
 from app.modules.care_profiles import consent as consent_service
 from app.modules.care_profiles import login_codes as login_codes_service
 from app.modules.care_profiles import service as care_profiles_service
 from app.modules.care_profiles.schemas import (
     CareProfileCreateRequest,
     CareProfileUpdateRequest,
+    CompanionLinkView,
     ConsentAcceptResponse,
     ConsentDecisionRequest,
     ConsentRejectResponse,
     ElderConsentResponse,
     ElderLoginCodeResponse,
     PaginatedCareProfiles,
+    PaginatedCompanionLinks,
     ProfileDetail,
 )
 
@@ -93,6 +96,65 @@ async def create_elder_login_code(
 ) -> ElderLoginCodeResponse:
     return await login_codes_service.create_login_code(
         db, profile_id=profile_id, auth=auth, now=now, settings=settings
+    )
+
+
+@router.get("/{profile_id}/companions", response_model=PaginatedCompanionLinks)
+async def list_companions(
+    profile_id: UUID,
+    auth: CurrentAuth,
+    db: DbSession,
+    now: Now,
+    limit: Annotated[int, Query(ge=1, le=100)] = 20,
+    offset: Annotated[int, Query(ge=0)] = 0,
+) -> PaginatedCompanionLinks:
+    return await companions_service.list_companions(
+        db,
+        profile_id=profile_id,
+        auth=auth,
+        now=now,
+        limit=limit,
+        offset=offset,
+    )
+
+
+@router.post(
+    "/{profile_id}/companions/{link_id}/revoke",
+    response_model=CompanionLinkView,
+)
+async def revoke_companion(
+    profile_id: UUID,
+    link_id: UUID,
+    auth: CurrentAuth,
+    db: DbSession,
+    now: Now,
+) -> CompanionLinkView:
+    return await companions_service.revoke_companion(
+        db,
+        profile_id=profile_id,
+        link_id=link_id,
+        auth=auth,
+        now=now,
+    )
+
+
+@router.post(
+    "/{profile_id}/companions/{link_id}/grant",
+    response_model=CompanionLinkView,
+)
+async def grant_companion(
+    profile_id: UUID,
+    link_id: UUID,
+    auth: CurrentAuth,
+    db: DbSession,
+    now: Now,
+) -> CompanionLinkView:
+    return await companions_service.grant_companion(
+        db,
+        profile_id=profile_id,
+        link_id=link_id,
+        auth=auth,
+        now=now,
     )
 
 

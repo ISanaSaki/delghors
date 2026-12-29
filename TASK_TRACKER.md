@@ -20,7 +20,7 @@ when its acceptance criteria pass and the developer has run/checked it.
 | P1-BE-03 | Companion auth, sessions and password reset CLI | 1 | Review | P1-BE-02 |
 | P1-BE-04 | Profiles, draft setup, expiry and settings | 1 | Review | P1-BE-03 |
 | P1-BE-05 | Elder codes, consent and session replacement | 1 | Review | P1-BE-04 |
-| P1-BE-06 | Consent revoke, re-grant and warnings | 1 | Pending | P1-BE-05 |
+| P1-BE-06 | Consent revoke, re-grant and warnings | 1 | Review | P1-BE-05 |
 | P1-BE-07 | Medicines and schedules | 1 | Pending | P1-BE-04 |
 | P1-BE-08 | Pill box, layout and warning | 1 | Pending | P1-BE-04, P1-BE-07 |
 | P1-BE-09 | Dose generation, catch-up, state resolution and actions | 1 | Pending | P1-BE-07, P1-BE-08 |
@@ -235,18 +235,37 @@ limitation documented in README: no recovery codes/passkeys; without an active
 companion, logout needs explicit confirmation and re-entry requires a new
 companion-generated code.
 
-### P1-BE-06 — Consent revoke, re-grant and warnings
+### P1-BE-06 — Consent revoke, re-grant and warnings (Review)
 
-- [ ] `GET /companions`, `revoke`, `grant` match C8–C10 and are elder-only.
-- [ ] Revoke blocks companion next request, invalidates unused challenges,
+Branch: `feat/p1-be-06-consent-revoke-regrant` (awaiting review; not committed
+yet).
+
+- [x] `GET /companions`, `revoke`, `grant` match C8–C10 and are elder-only.
+- [x] Revoke blocks companion next request, invalidates unused challenges,
       keeps elder data/session, and is idempotent.
-- [ ] `has_active_manager` / `no_manager_warning` correct for pending, active
+- [x] `has_active_manager` / `no_manager_warning` correct for pending, active
       with manager, active without manager; it drives the A5 no-manager
       logout guard.
-- [ ] Grant works only for a revoked existing link; never creates new links;
+- [x] Grant works only for a revoked existing link; never creates new links;
       companion cannot call revoke/grant.
-- [ ] Tests prove revoked companion cannot read or mutate anything and gets 404
+- [x] Tests prove revoked companion cannot read or mutate anything and gets 404
       on profile endpoints.
+
+Local verification: 117 pytest tests pass (7 new P1-BE-06 integration tests;
+all 110 prior tests still pass). `ruff check .` and `ruff format --check .`
+pass. New integration coverage includes C8 response/ordering/pagination/access
+errors, C9 revocation (companion blocked with 404 on profile endpoints, unused
+challenge invalidated, data and elder session kept, audit, idempotent repeat
+with original `consent_revoked_at` and no duplicate audit), C10 re-grant (same
+link, `consent_granted_at=now`, `consent_revoked_at=null`, audit, idempotent
+active call, `409 link_not_revoked` for setup, companion blocked from invoking),
+pending-session scope (`409 profile_not_active`), no-manager warning driving
+the A5 logout guard until re-grant, and OpenAPI paths. No new migration or
+config was needed; repository additions for companion links were added to the
+existing `care_profiles` module. Docker API image rebuilt;
+`docker compose run --rm --no-deps api` confirmed the C8–C10 OpenAPI paths and
+methods (full container HTTP smoke was not run because local port 8000 is
+occupied by another process).
 
 ### P1-BE-07 — Medicines and schedules
 

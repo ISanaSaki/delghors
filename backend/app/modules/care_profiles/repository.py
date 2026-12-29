@@ -5,6 +5,7 @@ from sqlalchemy import and_, delete, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
+from app.modules.auth.models import User
 from app.modules.care_profiles.models import CareProfile, CompanionLink
 from app.modules.pillbox.models import PillBox
 
@@ -77,6 +78,48 @@ async def get_setup_creator_link(
         statement = statement.with_for_update()
     result = await session.execute(statement)
     return result.scalar_one_or_none()
+
+
+async def get_link_for_profile(
+    session: AsyncSession,
+    profile_id: UUID,
+    link_id: UUID,
+    *,
+    for_update: bool = False,
+) -> CompanionLink | None:
+    statement = select(CompanionLink).where(
+        CompanionLink.id == link_id,
+        CompanionLink.care_profile_id == profile_id,
+    )
+    if for_update:
+        statement = statement.with_for_update()
+    result = await session.execute(statement)
+    return result.scalar_one_or_none()
+
+
+async def list_companion_links_for_profile(
+    session: AsyncSession,
+    profile_id: UUID,
+    *,
+    limit: int,
+    offset: int,
+) -> tuple[list[tuple[CompanionLink, User]], int]:
+    rows_result = await session.execute(
+        select(CompanionLink, User)
+        .join(User, User.id == CompanionLink.user_id)
+        .where(CompanionLink.care_profile_id == profile_id)
+        .order_by(CompanionLink.created_at.asc(), CompanionLink.id.asc())
+        .limit(limit)
+        .offset(offset)
+    )
+    rows = [(row[0], row[1]) for row in rows_result.all()]
+    count_result = await session.execute(
+        select(func.count())
+        .select_from(CompanionLink)
+        .where(CompanionLink.care_profile_id == profile_id)
+    )
+    total = int(count_result.scalar_one())
+    return rows, total
 
 
 async def profile_has_active_manager(session: AsyncSession, profile_id: UUID) -> bool:
