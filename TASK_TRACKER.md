@@ -237,8 +237,7 @@ companion-generated code.
 
 ### P1-BE-06 — Consent revoke, re-grant and warnings (Review)
 
-Branch: `feat/p1-be-06-consent-revoke-regrant` (awaiting review; not committed
-yet).
+Branch: `feat/p1-be-06-consent-revoke-regrant` (commit `a06b99d`).
 
 - [x] `GET /companions`, `revoke`, `grant` match C8–C10 and are elder-only.
 - [x] Revoke blocks companion next request, invalidates unused challenges,
