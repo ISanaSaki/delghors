@@ -184,8 +184,7 @@ time-zone/DST unit tests; all 71 prior tests still pass); `ruff check .` and
 
 ### P1-BE-05 — Elder codes, consent and session replacement (Review)
 
-Branch: `feat/p1-be-05-elder-codes-consent` (awaiting review; not committed
-yet).
+Branch: `feat/p1-be-05-elder-codes-consent` (commit `cdc2b80`).
 
 - [x] `POST /care-profiles/{id}/elder-login-codes` (C3) returns code once,
       stored hashed; TTL 5 minutes, single use, max 5 attempts, previous unused
