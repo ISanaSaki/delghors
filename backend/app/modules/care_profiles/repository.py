@@ -65,6 +65,20 @@ async def get_link_for_user(
     return result.scalar_one_or_none()
 
 
+async def get_setup_creator_link(
+    session: AsyncSession, profile_id: UUID, *, for_update: bool = False
+) -> CompanionLink | None:
+    statement = select(CompanionLink).where(
+        CompanionLink.care_profile_id == profile_id,
+        CompanionLink.status == "setup",
+        CompanionLink.is_creator.is_(True),
+    )
+    if for_update:
+        statement = statement.with_for_update()
+    result = await session.execute(statement)
+    return result.scalar_one_or_none()
+
+
 async def profile_has_active_manager(session: AsyncSession, profile_id: UUID) -> bool:
     result = await session.execute(
         select(func.count())

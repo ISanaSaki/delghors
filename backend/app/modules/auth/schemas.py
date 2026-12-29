@@ -51,6 +51,15 @@ class CompanionLoginRequest(BaseModel):
         return normalize_username(value)
 
 
+class ElderRedeemRequest(BaseModel):
+    challenge_id: str
+    code: str
+
+
+class LogoutRequest(BaseModel):
+    confirm_no_manager: bool = False
+
+
 class UserSummary(BaseModel):
     id: UUID
     username: str

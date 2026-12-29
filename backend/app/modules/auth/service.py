@@ -10,13 +10,16 @@ from app.core.config import Settings
 from app.core.errors import AppError
 from app.core.rate_limit import rate_limiter
 from app.core.security import (
+    LOGIN_CODE_PATTERN,
     PASSWORD_MAX_LENGTH,
     PASSWORD_MIN_LENGTH,
     InvalidAccessToken,
     create_access_token,
     decode_access_token,
     generate_csrf_token,
+    generate_elder_refresh_token,
     generate_refresh_token,
+    hash_elder_login_code,
     hash_password,
     hash_token,
     normalize_username,
@@ -27,10 +30,11 @@ from app.core.security import (
 from app.db.mixins import set_updated_at
 from app.modules.audit import service as audit_service
 from app.modules.auth import repository as auth_repo
-from app.modules.auth.models import AuthSession, User
+from app.modules.auth.models import AuthSession, ElderLoginChallenge, User
 from app.modules.auth.schemas import (
     CompanionLoginRequest,
     CompanionRegisterRequest,
+    ElderRedeemRequest,
     MeResponse,
     ProfileSummary,
     SessionResponse,
@@ -39,6 +43,12 @@ from app.modules.auth.schemas import (
 from app.modules.care_profiles.models import CareProfile
 
 SessionStage = Literal["full", "consent_pending"]
+
+_INVALID_CODE_MESSAGE = "کد ورود نامعتبر یا منقضی شده است."
+_LOGOUT_GUARD_MESSAGE = (
+    "هیچ همراه فعالی برای این پروفایل وجود ندارد. با خروج، تا وقتی همراهی "
+    "کد ورود جدید نسازد دوباره نمی‌توانید وارد شوید. برای خروج دوباره تأیید کنید."
+)
 
 
 class CompanionNotFoundError(Exception):
@@ -91,6 +101,14 @@ def _session_revoked() -> AppError:
 
 def _csrf_failed() -> AppError:
     return AppError(403, "csrf_failed", "اعتبارسنجی امنیتی درخواست ناموفق بود.")
+
+
+def _invalid_or_expired_code() -> AppError:
+    return AppError(401, "invalid_or_expired_code", _INVALID_CODE_MESSAGE)
+
+
+def _elder_session_max_age(settings: Settings) -> int:
+    return settings.elder_session_ttl_days * 86400
 
 
 def _user_summary(user: User) -> UserSummary:
@@ -155,6 +173,100 @@ def _issue_session(
         csrf_token=csrf_token,
         refresh_max_age=settings.refresh_token_ttl_days * 86400,
     )
+
+
+def _new_elder_session(
+    db: AsyncSession,
+    *,
+    profile_id: UUID,
+    now: datetime,
+    settings: Settings,
+    session_id: UUID | None = None,
+) -> tuple[AuthSession, str, str]:
+    new_id = session_id or uuid4()
+    refresh_token = generate_elder_refresh_token()
+    csrf_token = generate_csrf_token()
+    auth_session = AuthSession(
+        id=new_id,
+        actor_type="elder",
+        user_id=None,
+        care_profile_id=profile_id,
+        refresh_token_hash=hash_token(refresh_token),
+        csrf_token_hash=hash_token(csrf_token),
+        expires_at=now + timedelta(days=settings.elder_session_ttl_days),
+        last_used_at=now,
+        created_at=now,
+    )
+    db.add(auth_session)
+    return auth_session, refresh_token, csrf_token
+
+
+def _issue_elder_session(
+    auth_session: AuthSession,
+    profile: CareProfile,
+    *,
+    refresh_token: str,
+    csrf_token: str,
+    now: datetime,
+    settings: Settings,
+) -> IssuedSession:
+    access_token = create_access_token(
+        session_id=auth_session.id,
+        actor_type="elder",
+        now=now,
+        ttl_seconds=settings.access_token_ttl_seconds,
+        secret_key=settings.secret_key,
+    )
+    stage: SessionStage = (
+        "consent_pending" if profile.status == "pending_activation" else "full"
+    )
+    response = SessionResponse(
+        access_token=access_token,
+        expires_in=settings.access_token_ttl_seconds,
+        actor_type="elder",
+        session_stage=stage,
+        user=None,
+        profile=ProfileSummary(
+            id=profile.id,
+            elder_display_name=profile.elder_display_name,
+            status=profile.status,
+        ),
+    )
+    return IssuedSession(
+        response=response,
+        refresh_token=refresh_token,
+        csrf_token=csrf_token,
+        refresh_max_age=_elder_session_max_age(settings),
+    )
+
+
+async def get_user_by_id(db: AsyncSession, user_id: UUID) -> User | None:
+    return await auth_repo.get_user_by_id(db, user_id)
+
+
+async def replace_elder_login_challenge(
+    db: AsyncSession,
+    *,
+    profile_id: UUID,
+    created_by_user_id: UUID,
+    code_hash: str,
+    expires_at: datetime,
+    now: datetime,
+) -> UUID:
+    await auth_repo.invalidate_unused_challenges(db, profile_id, now=now)
+    challenge_id = uuid4()
+    db.add(
+        ElderLoginChallenge(
+            id=challenge_id,
+            care_profile_id=profile_id,
+            created_by_user_id=created_by_user_id,
+            code_hash=code_hash,
+            expires_at=expires_at,
+            attempts=0,
+            created_at=now,
+        )
+    )
+    return challenge_id
 
 
 async def register_companion(
@@ -277,6 +389,189 @@ async def login_companion(
     )
 
 
+async def redeem_elder_code(
+    db: AsyncSession,
+    payload: ElderRedeemRequest,
+    *,
+    ip: str,
+    now: datetime,
+    settings: Settings,
+) -> IssuedSession:
+    retry_after = rate_limiter.consume(
+        f"elder-redeem:{ip}",
+        limit=settings.elder_redeem_max_attempts,
+        window_seconds=settings.elder_redeem_window_minutes * 60,
+        now=now,
+    )
+    if retry_after is not None:
+        raise _rate_limited(retry_after)
+
+    from app.modules.care_profiles import service as care_profiles_service
+    from app.modules.care_profiles.expiry import purge_expired_drafts
+
+    await purge_expired_drafts(db, now=now)
+
+    if not LOGIN_CODE_PATTERN.fullmatch(payload.code):
+        raise _invalid_or_expired_code()
+    try:
+        challenge_id = UUID(payload.challenge_id)
+    except (ValueError, AttributeError, TypeError):
+        raise _invalid_or_expired_code() from None
+
+    profile_id = await auth_repo.get_challenge_profile_id(db, challenge_id)
+    if profile_id is None:
+        raise _invalid_or_expired_code()
+
+    profile = await care_profiles_service.lock_care_profile(db, profile_id)
+    if profile is None:
+        await db.rollback()
+        raise _invalid_or_expired_code()
+
+    challenge = await auth_repo.get_challenge_by_id(db, challenge_id, for_update=True)
+    if (
+        challenge is None
+        or challenge.care_profile_id != profile_id
+        or challenge.consumed_at is not None
+        or challenge.invalidated_at is not None
+        or challenge.expires_at <= now
+        or challenge.attempts >= settings.elder_login_code_max_attempts
+    ):
+        await db.rollback()
+        raise _invalid_or_expired_code()
+
+    expected_hash = hash_elder_login_code(
+        payload.code, pepper=settings.login_code_pepper
+    )
+    if not tokens_match(expected_hash, challenge.code_hash):
+        challenge.attempts += 1
+        await db.commit()
+        raise _invalid_or_expired_code()
+
+    try:
+        challenge.consumed_at = now
+        old_sessions = await auth_repo.list_active_elder_sessions(
+            db, profile_id, for_update=True
+        )
+        old_session_ids = [old_session.id for old_session in old_sessions]
+        for old_session in old_sessions:
+            old_session.revoked_at = now
+            old_session.revoked_reason = "replaced"
+        if old_sessions:
+            await db.flush()
+
+        new_session_id = uuid4()
+        auth_session, refresh_token, csrf_token = _new_elder_session(
+            db,
+            profile_id=profile_id,
+            now=now,
+            settings=settings,
+            session_id=new_session_id,
+        )
+        audit_service.write_audit(
+            db,
+            actor_type="elder",
+            actor_id=new_session_id,
+            action="elder_login.redeemed",
+            care_profile_id=profile_id,
+            target_type="elder_login_challenge",
+            target_id=challenge_id,
+            created_at=now,
+        )
+        for old_session_id in old_session_ids:
+            audit_service.write_audit(
+                db,
+                actor_type="elder",
+                actor_id=new_session_id,
+                action="elder_session.replaced",
+                care_profile_id=profile_id,
+                target_type="auth_session",
+                target_id=old_session_id,
+                created_at=now,
+            )
+        audit_service.write_audit(
+            db,
+            actor_type="elder",
+            actor_id=new_session_id,
+            action="elder_session.created",
+            care_profile_id=profile_id,
+            target_type="auth_session",
+            target_id=new_session_id,
+            created_at=now,
+        )
+        await db.commit()
+    except Exception:
+        await db.rollback()
+        raise
+
+    return _issue_elder_session(
+        auth_session,
+        profile,
+        refresh_token=refresh_token,
+        csrf_token=csrf_token,
+        now=now,
+        settings=settings,
+    )
+
+
+async def _refresh_elder_session(
+    db: AsyncSession,
+    *,
+    refresh_token: str,
+    csrf_cookie: str | None,
+    csrf_header: str | None,
+    now: datetime,
+    settings: Settings,
+) -> IssuedSession:
+    from app.modules.care_profiles import service as care_profiles_service
+    from app.modules.care_profiles.expiry import purge_expired_drafts
+
+    await purge_expired_drafts(db, now=now)
+    refresh_hash = hash_token(refresh_token)
+    auth_session = await auth_repo.get_session_by_refresh_hash(
+        db, refresh_hash, for_update=True
+    )
+    if auth_session is None:
+        raise _unauthorized()
+    if auth_session.actor_type != "elder":
+        raise _session_revoked()
+    if auth_session.revoked_at is not None or auth_session.expires_at <= now:
+        raise _session_revoked()
+    if not tokens_match(refresh_hash, auth_session.refresh_token_hash):
+        raise _session_revoked()
+
+    if (
+        not csrf_cookie
+        or not csrf_header
+        or not tokens_match(csrf_cookie, csrf_header)
+        or not tokens_match(hash_token(csrf_header), auth_session.csrf_token_hash)
+    ):
+        raise _csrf_failed()
+
+    if auth_session.care_profile_id is None:
+        raise _session_revoked()
+    profile = await care_profiles_service.get_profile_by_id(
+        db, auth_session.care_profile_id
+    )
+    if profile is None:
+        await db.rollback()
+        raise _session_revoked()
+
+    new_expires_at = now + timedelta(days=settings.elder_session_ttl_days)
+    await auth_repo.touch_elder_session(
+        db, auth_session.id, now=now, expires_at=new_expires_at
+    )
+    await db.commit()
+
+    return _issue_elder_session(
+        auth_session,
+        profile,
+        refresh_token=refresh_token,
+        csrf_token=csrf_cookie,
+        now=now,
+        settings=settings,
+    )
+
+
 async def refresh_session(
     db: AsyncSession,
     *,
@@ -290,7 +585,14 @@ async def refresh_session(
         raise _unauthorized()
     parsed = parse_refresh_token(refresh_token)
     if parsed is None:
-        raise _unauthorized()
+        return await _refresh_elder_session(
+            db,
+            refresh_token=refresh_token,
+            csrf_cookie=csrf_cookie,
+            csrf_header=csrf_header,
+            now=now,
+            settings=settings,
+        )
     session_id, _ = parsed
 
     auth_session = await auth_repo.get_session_by_id(db, session_id, for_update=True)
@@ -385,7 +687,13 @@ async def authenticate_access_token(
     else:
         raise _unauthorized()
 
-    auth_session.last_used_at = now
+    if auth_session.actor_type == "elder":
+        new_expires_at = now + timedelta(days=settings.elder_session_ttl_days)
+        await auth_repo.touch_elder_session(
+            db, auth_session.id, now=now, expires_at=new_expires_at
+        )
+    else:
+        auth_session.last_used_at = now
     await db.commit()
     return AuthContext(
         session=auth_session,
@@ -426,17 +734,29 @@ async def logout_session(
     refresh_token: str | None,
     csrf_cookie: str | None,
     csrf_header: str | None,
+    confirm_no_manager: bool = False,
     now: datetime,
 ) -> None:
     if not refresh_token:
         return
     parsed = parse_refresh_token(refresh_token)
-    if parsed is None:
-        return
-    session_id, _ = parsed
+    if parsed is not None:
+        session_id, _ = parsed
+        auth_session = await auth_repo.get_session_by_id(
+            db, session_id, for_update=True
+        )
+    else:
+        from app.modules.care_profiles.expiry import purge_expired_drafts
 
-    auth_session = await auth_repo.get_session_by_id(db, session_id, for_update=True)
+        await purge_expired_drafts(db, now=now)
+        auth_session = await auth_repo.get_session_by_refresh_hash(
+            db, hash_token(refresh_token), for_update=True
+        )
     if auth_session is None or auth_session.revoked_at is not None:
+        return
+    if auth_session.actor_type == "elder" and not tokens_match(
+        hash_token(refresh_token), auth_session.refresh_token_hash
+    ):
         return
 
     if (
@@ -446,6 +766,26 @@ async def logout_session(
         or not tokens_match(hash_token(csrf_header), auth_session.csrf_token_hash)
     ):
         raise _csrf_failed()
+
+    if (
+        auth_session.actor_type == "elder"
+        and not confirm_no_manager
+        and auth_session.care_profile_id is not None
+    ):
+        from app.modules.care_profiles import service as care_profiles_service
+
+        profile = await care_profiles_service.lock_care_profile(
+            db, auth_session.care_profile_id
+        )
+        if (
+            profile is not None
+            and profile.status == "active"
+            and not await care_profiles_service.profile_has_active_manager(
+                db, profile.id
+            )
+        ):
+            await db.rollback()
+            raise AppError(409, "logout_confirmation_required", _LOGOUT_GUARD_MESSAGE)
 
     auth_session.revoked_at = now
     auth_session.revoked_reason = "logout"
@@ -458,6 +798,7 @@ async def logout_session(
         actor_type=auth_session.actor_type,
         actor_id=actor_id,
         action="auth.logout",
+        care_profile_id=auth_session.care_profile_id,
         target_type="auth_session",
         target_id=auth_session.id,
         created_at=now,

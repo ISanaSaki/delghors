@@ -19,7 +19,7 @@ when its acceptance criteria pass and the developer has run/checked it.
 | P1-BE-02 | Database and Alembic foundation | 1 | Completed | P1-BE-01 |
 | P1-BE-03 | Companion auth, sessions and password reset CLI | 1 | Review | P1-BE-02 |
 | P1-BE-04 | Profiles, draft setup, expiry and settings | 1 | Review | P1-BE-03 |
-| P1-BE-05 | Elder codes, consent and session replacement | 1 | Pending | P1-BE-04 |
+| P1-BE-05 | Elder codes, consent and session replacement | 1 | Review | P1-BE-04 |
 | P1-BE-06 | Consent revoke, re-grant and warnings | 1 | Pending | P1-BE-05 |
 | P1-BE-07 | Medicines and schedules | 1 | Pending | P1-BE-04 |
 | P1-BE-08 | Pill box, layout and warning | 1 | Pending | P1-BE-04, P1-BE-07 |
@@ -182,40 +182,59 @@ time-zone/DST unit tests; all 71 prior tests still pass); `ruff check .` and
 `/health` returned `ok`, `/openapi.json` lists both care-profile paths, and
 `ZoneInfo("Asia/Tehran")` works inside the image.
 
-### P1-BE-05 — Elder codes, consent and session replacement
+### P1-BE-05 — Elder codes, consent and session replacement (Review)
 
-- [ ] `POST /care-profiles/{id}/elder-login-codes` (C3) returns code once,
+Branch: `feat/p1-be-05-elder-codes-consent` (awaiting review; not committed
+yet).
+
+- [x] `POST /care-profiles/{id}/elder-login-codes` (C3) returns code once,
       stored hashed; TTL 5 minutes, single use, max 5 attempts, previous unused
       code invalidated, rate limit, never logged; link/QR challenge id is
       unguessable.
-- [ ] `POST /auth/elder/redeem` (A3) handles pending and active profiles;
+- [x] `POST /auth/elder/redeem` (A3) handles pending and active profiles;
       all invalid cases return one generic `401`; tests for expiry, wrong code,
       attempts, consumed/invalidated/expired draft.
-- [ ] Accept: creator link active, profile active, `dose_generated_through =
+- [x] Accept: creator link active, profile active, `dose_generated_through =
       now`, events generated strictly after now, session becomes full; audit
       rows exist.
-- [ ] Reject: draft hard-deleted, session revoked, cookies cleared; audit keeps
+- [x] Reject: draft hard-deleted, session revoked, cookies cleared; audit keeps
       only UUID/action.
-- [ ] Elder session: `expires_at = now + 365 days` at redeem; sliding extension
+- [x] Elder session: `expires_at = now + 365 days` at redeem; sliding extension
       on every successful authenticated request and refresh; `last_used_at`
       updated; access token 15 minutes; session expires only after 365 days of
       inactivity; expired session returns `401 session_revoked`.
-- [ ] Elder refresh sets `dg_refresh` (`Max-Age=31536000`) and `dg_csrf` with
+- [x] Elder refresh sets `dg_refresh` (`Max-Age=31536000`) and `dg_csrf` with
       the same values (no rotation); returns a new access token; after a
       simulated lost refresh response (first response discarded) retrying with
       the same cookie succeeds and never revokes the session; logout, session
       replacement and 365-day expiry still make refresh fail.
-- [ ] Pending consent session uses the same elder session mechanics.
-- [ ] Redeeming on an active profile revokes every previous elder session and
+- [x] Pending consent session uses the same elder session mechanics.
+- [x] Redeeming on an active profile revokes every previous elder session and
       audits replacement; concurrent redeem test.
-- [ ] Pending session can only access consent/me/refresh/logout; other
+- [x] Pending session can only access consent/me/refresh/logout; other
       profile-scoped endpoints return `409 profile_not_active`, companion-only
       endpoints return `403 forbidden`.
-- [ ] A5 no-manager guard: active elder logout when `no_manager_warning` is
+- [x] A5 no-manager guard: active elder logout when `no_manager_warning` is
       true returns `409 logout_confirmation_required` and keeps session and
       cookies unless `{ "confirm_no_manager": true }` is sent, then returns
       `204`; with an active manager and for companion/pending sessions logout
       works without the flag.
+
+Local verification: 110 pytest tests pass (15 initial P1-BE-05 integration
+tests plus 3 added for pending-session draft expiry, backwards-clock sliding
+protection and OpenAPI paths, plus 2 security unit tests; all 90 prior tests
+still pass). `ruff check .` and `ruff format --check .` pass. New integration
+coverage includes code storage/audit/leading zeros, attempt and rate limits,
+generic redeem errors, 365-day sliding sessions, stable refresh retry, session
+replacement, pending-session scope, consent accept/reject (including strict
+`> now` generation), the no-manager logout guard and a concurrent redeem race.
+No new migration was needed; elder challenge/session tables and indexes already
+existed. Docker image rebuilt; `docker compose run --rm --no-deps api` imported
+the app and confirmed the new OpenAPI paths (full container HTTP smoke was not
+run because local port 8000 is occupied by another process). Accepted phase 1
+limitation documented in README: no recovery codes/passkeys; without an active
+companion, logout needs explicit confirmation and re-entry requires a new
+companion-generated code.
 
 ### P1-BE-06 — Consent revoke, re-grant and warnings
 

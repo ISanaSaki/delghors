@@ -13,6 +13,18 @@ from app.modules.pillbox.schemas import (
 )
 
 
+async def reset_layout_baseline(db: AsyncSession, profile_id: UUID) -> None:
+    """Treat the current draft layout as the baseline on activation."""
+    box = await pillbox_repo.get_by_profile_id(db, profile_id)
+    if box is None:
+        return
+    box.layout_ack_required = False
+    box.layout_changed_at = None
+    box.layout_acknowledged_at = None
+    box.layout_acknowledged_by_type = None
+    box.layout_acknowledged_by_id = None
+
+
 async def get_pillbox_view(db: AsyncSession, profile_id: UUID) -> PillBoxView:
     box = await pillbox_repo.get_by_profile_id(db, profile_id)
     if box is None:

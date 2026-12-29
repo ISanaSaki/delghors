@@ -50,12 +50,21 @@ async def get_profile_by_id(db: AsyncSession, profile_id: UUID) -> CareProfile |
     return await care_repo.get_profile_by_id(db, profile_id)
 
 
+async def lock_care_profile(db: AsyncSession, profile_id: UUID) -> CareProfile | None:
+    """Lock a profile row for cross-module auth and session operations."""
+    return await care_repo.get_profile_for_update(db, profile_id)
+
+
+async def profile_has_active_manager(db: AsyncSession, profile_id: UUID) -> bool:
+    return await care_repo.profile_has_active_manager(db, profile_id)
+
+
 def _require_companion(auth: AuthContext) -> None:
     if auth.actor_type != "companion":
         raise _forbidden()
 
 
-def _link_matches_profile(profile: CareProfile, link: CompanionLink) -> bool:
+def link_matches_profile(profile: CareProfile, link: CompanionLink) -> bool:
     if profile.status == "pending_activation":
         return link.status == "setup" and link.is_creator
     if profile.status == "active":
@@ -63,7 +72,7 @@ def _link_matches_profile(profile: CareProfile, link: CompanionLink) -> bool:
     return False
 
 
-def _profile_response(
+def profile_response(
     profile: CareProfile, *, has_active_manager: bool
 ) -> CareProfileResponse:
     return CareProfileResponse(
@@ -111,7 +120,7 @@ async def _build_detail(
     has_active_manager = await care_repo.profile_has_active_manager(db, profile.id)
     box = await pillbox_service.get_pillbox_view(db, profile.id)
     return ProfileDetail(
-        profile=_profile_response(profile, has_active_manager=has_active_manager),
+        profile=profile_response(profile, has_active_manager=has_active_manager),
         box=box,
         access=access,
     )
@@ -250,7 +259,7 @@ async def get_care_profile(
         if auth.user is None:
             raise _not_found()
         link = await care_repo.get_link_for_user(db, profile_id, auth.user.id)
-        if link is None or not _link_matches_profile(profile, link):
+        if link is None or not link_matches_profile(profile, link):
             raise _not_found()
         access = _companion_access(link)
     elif auth.actor_type == "elder":
@@ -299,7 +308,7 @@ async def update_care_profile(
         raise _forbidden()
 
     link = await care_repo.get_link_for_user(db, profile_id, auth.user.id)
-    if link is None or not _link_matches_profile(profile, link):
+    if link is None or not link_matches_profile(profile, link):
         raise _not_found()
     if profile.status == "active" and link.role != "manager":
         raise _forbidden()

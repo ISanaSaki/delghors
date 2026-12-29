@@ -31,6 +31,11 @@ class Settings(BaseSettings):
     register_max_per_hour: int = Field(default=10, ge=1)
     elder_redeem_max_attempts: int = Field(default=10, ge=1)
     elder_redeem_window_minutes: int = Field(default=5, ge=1)
+    elder_login_code_ttl_minutes: int = Field(default=5, ge=1)
+    elder_login_code_max_attempts: int = Field(default=5, ge=1)
+    elder_login_code_rate_limit: int = Field(default=5, ge=1)
+    elder_login_code_window_minutes: int = Field(default=15, ge=1)
+    elder_session_ttl_days: int = Field(default=365, ge=1)
 
 
 @lru_cache(maxsize=1)

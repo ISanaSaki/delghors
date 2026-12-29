@@ -1,18 +1,27 @@
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Query, status
+from fastapi import APIRouter, Query, Response, status
 
 from app.api.v1.deps import AppSettings, CurrentAuth, DbSession, Now
+from app.modules.auth.cookies import clear_auth_cookies
+from app.modules.care_profiles import consent as consent_service
+from app.modules.care_profiles import login_codes as login_codes_service
 from app.modules.care_profiles import service as care_profiles_service
 from app.modules.care_profiles.schemas import (
     CareProfileCreateRequest,
     CareProfileUpdateRequest,
+    ConsentAcceptResponse,
+    ConsentDecisionRequest,
+    ConsentRejectResponse,
+    ElderConsentResponse,
+    ElderLoginCodeResponse,
     PaginatedCareProfiles,
     ProfileDetail,
 )
 
 router = APIRouter(prefix="/care-profiles", tags=["care-profiles"])
+consent_router = APIRouter(prefix="/elder/consent", tags=["consent"])
 
 
 @router.get("", response_model=PaginatedCareProfiles)
@@ -68,3 +77,49 @@ async def update_care_profile(
     return await care_profiles_service.update_care_profile(
         db, profile_id=profile_id, payload=payload, auth=auth, now=now
     )
+
+
+@router.post(
+    "/{profile_id}/elder-login-codes",
+    response_model=ElderLoginCodeResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+async def create_elder_login_code(
+    profile_id: UUID,
+    auth: CurrentAuth,
+    db: DbSession,
+    now: Now,
+    settings: AppSettings,
+) -> ElderLoginCodeResponse:
+    return await login_codes_service.create_login_code(
+        db, profile_id=profile_id, auth=auth, now=now, settings=settings
+    )
+
+
+@consent_router.get("", response_model=ElderConsentResponse)
+async def get_elder_consent(
+    auth: CurrentAuth,
+    db: DbSession,
+) -> ElderConsentResponse:
+    return await consent_service.get_consent(db, auth=auth)
+
+
+@consent_router.post(
+    "",
+    response_model=ConsentAcceptResponse | ConsentRejectResponse,
+)
+async def submit_elder_consent(
+    payload: ConsentDecisionRequest,
+    response: Response,
+    auth: CurrentAuth,
+    db: DbSession,
+    now: Now,
+    settings: AppSettings,
+) -> ConsentAcceptResponse | ConsentRejectResponse:
+    outcome = await consent_service.submit_consent(db, payload, auth=auth, now=now)
+    if outcome.decision == "reject":
+        clear_auth_cookies(response, settings=settings)
+        return ConsentRejectResponse(decision="reject")
+    if outcome.profile is None:
+        return ConsentRejectResponse(decision="reject")
+    return ConsentAcceptResponse(decision="accept", profile=outcome.profile)

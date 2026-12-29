@@ -39,6 +39,7 @@ _FIELD_MESSAGES: dict[str, str] = {
     "invalid_snooze": "مدت «بعداً» باید بین ۵ تا ۶۰ دقیقه باشد.",
     "invalid_snooze_window": "مدت «بعداً» باید کمتر از پنجره‌ی زمانی دوز باشد.",
     "invalid_pill_box_size": "اندازه‌ی جعبه باید ۲، ۴ یا ۶ باشد.",
+    "literal_error": "مقدار باید یکی از گزینه‌های مجاز باشد.",
 }
 
 

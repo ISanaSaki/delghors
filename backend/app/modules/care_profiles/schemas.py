@@ -142,3 +142,43 @@ class PaginationMeta(BaseModel):
 class PaginatedCareProfiles(BaseModel):
     items: list[CareProfileListItem]
     meta: PaginationMeta
+
+
+class ElderLoginCodeResponse(BaseModel):
+    challenge_id: UUID
+    code: str
+    expires_at: UtcDatetime
+    login_url: str
+    qr_payload: str
+
+
+class ConsentDecisionRequest(BaseModel):
+    decision: Literal["accept", "reject"]
+
+
+class ConsentProfileSummary(BaseModel):
+    id: UUID
+    elder_display_name: str
+
+
+class ConsentCompanionSummary(BaseModel):
+    id: UUID
+    username: str
+    display_name: str
+
+
+class ElderConsentResponse(BaseModel):
+    profile: ConsentProfileSummary
+    companion: ConsentCompanionSummary
+    requested_role: Literal["manager"]
+    permissions: list[str]
+    notice: str
+
+
+class ConsentAcceptResponse(BaseModel):
+    decision: Literal["accept"]
+    profile: CareProfileResponse
+
+
+class ConsentRejectResponse(BaseModel):
+    decision: Literal["reject"]

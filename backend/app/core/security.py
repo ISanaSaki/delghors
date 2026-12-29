@@ -14,6 +14,7 @@ USERNAME_PATTERN = re.compile(r"^[a-z0-9][a-z0-9_.-]{2,31}$")
 PASSWORD_MIN_LENGTH = 8
 PASSWORD_MAX_LENGTH = 128
 REFRESH_SECRET_PATTERN = re.compile(r"^[A-Za-z0-9_-]{43}$")
+LOGIN_CODE_PATTERN = re.compile(r"^[0-9]{6}$")
 
 _password_hasher = PasswordHasher(type=Type.ID)
 
@@ -80,6 +81,23 @@ def generate_csrf_token() -> str:
     return secrets.token_urlsafe(32)
 
 
+def generate_elder_login_code() -> str:
+    """Return a cryptographically random 6-digit code, preserving leading zeros."""
+    return f"{secrets.randbelow(1_000_000):06d}"
+
+
+def hash_elder_login_code(code: str, *, pepper: str) -> str:
+    """Keyed HMAC-SHA-256 hash used to store elder sign-in codes."""
+    return hmac.new(
+        pepper.encode("utf-8"), code.encode("utf-8"), hashlib.sha256
+    ).hexdigest()
+
+
+def generate_elder_refresh_token() -> str:
+    """Return a 256-bit opaque refresh credential for a stable elder session."""
+    return secrets.token_urlsafe(32)
+
+
 def create_access_token(
     *,
     session_id: UUID,
@@ -93,6 +111,7 @@ def create_access_token(
         "sid": str(session_id),
         "actor_type": actor_type,
         "token_use": "access",
+        "jti": secrets.token_urlsafe(12),
         "iat": issued_at,
         "exp": issued_at + ttl_seconds,
     }

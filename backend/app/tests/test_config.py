@@ -24,6 +24,11 @@ def test_settings_are_required_and_defaults_apply(monkeypatch) -> None:
         "REGISTER_MAX_PER_HOUR",
         "ELDER_REDEEM_MAX_ATTEMPTS",
         "ELDER_REDEEM_WINDOW_MINUTES",
+        "ELDER_LOGIN_CODE_TTL_MINUTES",
+        "ELDER_LOGIN_CODE_MAX_ATTEMPTS",
+        "ELDER_LOGIN_CODE_RATE_LIMIT",
+        "ELDER_LOGIN_CODE_WINDOW_MINUTES",
+        "ELDER_SESSION_TTL_DAYS",
     ):
         monkeypatch.delenv(name, raising=False)
 
@@ -42,6 +47,11 @@ def test_settings_are_required_and_defaults_apply(monkeypatch) -> None:
     assert settings.register_max_per_hour == 10
     assert settings.elder_redeem_max_attempts == 10
     assert settings.elder_redeem_window_minutes == 5
+    assert settings.elder_login_code_ttl_minutes == 5
+    assert settings.elder_login_code_max_attempts == 5
+    assert settings.elder_login_code_rate_limit == 5
+    assert settings.elder_login_code_window_minutes == 15
+    assert settings.elder_session_ttl_days == 365
 
 
 def test_settings_require_secrets(monkeypatch) -> None:
@@ -94,5 +104,10 @@ def test_env_example_lists_names_only() -> None:
         "REGISTER_MAX_PER_HOUR",
         "ELDER_REDEEM_MAX_ATTEMPTS",
         "ELDER_REDEEM_WINDOW_MINUTES",
+        "ELDER_LOGIN_CODE_TTL_MINUTES",
+        "ELDER_LOGIN_CODE_MAX_ATTEMPTS",
+        "ELDER_LOGIN_CODE_RATE_LIMIT",
+        "ELDER_LOGIN_CODE_WINDOW_MINUTES",
+        "ELDER_SESSION_TTL_DAYS",
     ]
     assert all("=" not in line for line in lines)
