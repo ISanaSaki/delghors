@@ -20,7 +20,7 @@ from app.db.mixins import set_updated_at
 from app.modules.care_profiles.models import CareProfile
 from app.modules.doses import repository as doses_repo
 from app.modules.medications import service as medications_service
-from app.modules.medications.models import Schedule
+from app.modules.medications.models import Medication, Schedule
 
 
 def _parse_local_time(value: str) -> time:
@@ -230,6 +230,8 @@ async def duplicate_today_medications(
     *,
     new_timezone: str,
     now: datetime,
+    schedule_overrides: dict[UUID, Schedule] | None = None,
+    schedule_additions: list[tuple[Medication, Schedule]] | None = None,
 ) -> list[dict[str, Any]]:
     """Return medications for the C7 same-day duplicate warning, if any."""
     tz = get_timezone(new_timezone)
@@ -238,6 +240,13 @@ async def duplicate_today_medications(
     occurrence_end = next_day_start - timedelta(microseconds=1)
 
     schedules = await medications_service.active_schedules_for_profile(db, profile.id)
+    if schedule_overrides:
+        schedules = [
+            (medication, schedule_overrides.get(schedule.id, schedule))
+            for medication, schedule in schedules
+        ]
+    if schedule_additions:
+        schedules.extend(schedule_additions)
     medications_by_id = {medication.id: medication for medication, _ in schedules}
     candidates: dict[UUID, set[datetime]] = defaultdict(set)
     for medication, schedule in schedules:

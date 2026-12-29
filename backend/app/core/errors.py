@@ -39,6 +39,19 @@ _FIELD_MESSAGES: dict[str, str] = {
     "invalid_snooze": "مدت «بعداً» باید بین ۵ تا ۶۰ دقیقه باشد.",
     "invalid_snooze_window": "مدت «بعداً» باید کمتر از پنجره‌ی زمانی دوز باشد.",
     "invalid_pill_box_size": "اندازه‌ی جعبه باید ۲، ۴ یا ۶ باشد.",
+    "invalid_medication_name": "نام دارو باید بین ۱ تا ۱۲۰ نویسه باشد.",
+    "invalid_medication_notes": "توضیحات دارو باید حداکثر ۱۰۰۰ نویسه باشد.",
+    "invalid_dose_amount": "مقدار دوز باید بین ۱ تا ۸۰ نویسه باشد.",
+    "invalid_time": "زمان باید به قالب HH:MM باشد.",
+    "invalid_times": ("زمان‌ها باید بین ۱ تا ۱۲ مقدار یکتا و به قالب HH:MM باشند."),
+    "invalid_weekdays": (
+        "روزهای هفته باید فهرستی یکتا و غیرخالی از اعداد ۱ تا ۷ باشند."
+    ),
+    "invalid_start_date": "تاریخ شروع باید تاریخ معتبر YYYY-MM-DD باشد.",
+    "invalid_date_range": "تاریخ پایان باید برابر یا بعد از تاریخ شروع باشد.",
+    "date_parsing": "تاریخ باید به قالب YYYY-MM-DD باشد.",
+    "date_from_datetime_parsing": "تاریخ باید به قالب YYYY-MM-DD باشد.",
+    "date_type": "تاریخ باید به قالب YYYY-MM-DD باشد.",
     "literal_error": "مقدار باید یکی از گزینه‌های مجاز باشد.",
 }
 

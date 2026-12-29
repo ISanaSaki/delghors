@@ -1,3 +1,4 @@
+from datetime import datetime
 from uuid import UUID
 
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -23,6 +24,20 @@ async def reset_layout_baseline(db: AsyncSession, profile_id: UUID) -> None:
     box.layout_acknowledged_at = None
     box.layout_acknowledged_by_type = None
     box.layout_acknowledged_by_id = None
+
+
+async def mark_layout_changed(
+    db: AsyncSession, profile_id: UUID, *, now: datetime
+) -> UUID:
+    box = await pillbox_repo.get_by_profile_id(db, profile_id, for_update=True)
+    if box is None:
+        raise AppError(404, "not_found", "مورد درخواستی پیدا نشد.")
+    box.layout_ack_required = True
+    box.layout_changed_at = now
+    box.layout_acknowledged_at = None
+    box.layout_acknowledged_by_type = None
+    box.layout_acknowledged_by_id = None
+    return box.id
 
 
 async def get_pillbox_view(db: AsyncSession, profile_id: UUID) -> PillBoxView:

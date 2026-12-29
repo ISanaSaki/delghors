@@ -21,7 +21,7 @@ when its acceptance criteria pass and the developer has run/checked it.
 | P1-BE-04 | Profiles, draft setup, expiry and settings | 1 | Review | P1-BE-03 |
 | P1-BE-05 | Elder codes, consent and session replacement | 1 | Review | P1-BE-04 |
 | P1-BE-06 | Consent revoke, re-grant and warnings | 1 | Review | P1-BE-05 |
-| P1-BE-07 | Medicines and schedules | 1 | Pending | P1-BE-04 |
+| P1-BE-07 | Medicines and schedules | 1 | Review | P1-BE-04 |
 | P1-BE-08 | Pill box, layout and warning | 1 | Pending | P1-BE-04, P1-BE-07 |
 | P1-BE-09 | Dose generation, catch-up, state resolution and actions | 1 | Pending | P1-BE-07, P1-BE-08 |
 | P1-BE-10 | Appointments | 1 | Pending | P1-BE-04 |
@@ -268,43 +268,49 @@ occupied by another process).
 
 ### P1-BE-07 — Medicines and schedules
 
-- [ ] M1–M5 and S1–S4 match contract, including pagination and sorting.
-- [ ] Active elder gets `403 forbidden` on M2, M4, M5, S2, S3, S4; M1/M3 and
+- [x] M1–M5 and S1–S4 match contract, including pagination and sorting.
+- [x] Active elder gets `403 forbidden` on M2, M4, M5, S2, S3, S4; M1/M3 and
       S1 reads work for an active elder.
-- [ ] Archive medicine: catch-up runs first through `now` under the old state
+- [x] Archive medicine: catch-up runs first through `now` under the old state
       (missed occurrences become `unknown` and stay), then releases compartment,
       cancels schedules and future untouched events (`scheduled_at > now`),
       keeps past/due/catch-up events, blocks edits, is idempotent.
-- [ ] Schedule validation: dose amount, times, weekdays, dates; different dose
+- [x] Schedule validation: dose amount, times, weekdays, dates; different dose
       amounts use separate schedules.
-- [ ] Duplicate reminder slots: two non-cancelled schedules of one medicine
+- [x] Duplicate reminder slots: two non-cancelled schedules of one medicine
       with a shared weekday, shared time and a common local date in both date
       ranges return `409 duplicate_schedule` with
       `conflicting_schedule_ids` (create and edit, draft and active); allowed
       when date ranges do not produce a common weekday date, when weekday/time
       differ, when cancelled, or for another medicine; concurrent create
       serialized on medicine lock.
-- [ ] Same-day duplicate warning on S2/S3: if creating/editing would generate
+- [x] Same-day duplicate warning on S2/S3: if creating/editing would generate
       a new future occurrence today for a medicine with a confirmed dose
       scheduled today, returns `409 duplicate_today_warning` with medication
       id/name and `confirmed_times` (no change, catch-up rolled back); with
       `confirm_duplicate_today=true` applies and audits
       `meta.duplicate_today_acknowledged=true`; no warning when no new
       occurrence today or medicine not confirmed today.
-- [ ] Create schedule: catch-up through `now` first, then only occurrences with
+- [x] Create schedule: catch-up through `now` first, then only occurrences with
       `scheduled_at > now` are generated; a new schedule whose times already
       passed today creates no event for those times (test).
-- [ ] Edit/delete schedule: catch-up under the old definition through `now`
+- [x] Edit/delete schedule: catch-up under the old definition through `now`
       first (missed old occurrences become `unknown`), then cancel only future
       untouched events and regenerate `(now, horizon_end]` from the new
       definition; new times at or before now create no event (test);
       due/past/confirmed/catch-up events unchanged.
-- [ ] Generates `scheduled` events only for active profiles and only strictly
+- [x] Generates `scheduled` events only for active profiles and only strictly
       after now; horizon through local today + 7 days; a draft generates
       nothing.
-- [ ] Fixed-clock tests for weekday/date boundaries, time zones and the
+- [x] Fixed-clock tests for weekday/date boundaries, time zones and the
       no-past-events rule for new/changed schedules.
-- [ ] Audit rows for medicine/schedule create, update, archive/cancel.
+- [x] Audit rows for medicine/schedule create, update, archive/cancel.
+
+Local verification: 129 pytest tests pass (12 new P1-BE-07 integration tests,
+including concurrent schedule creation and fixed-clock catch-up/warning cases).
+`ruff check .` and `ruff format --check .` pass. Docker PostgreSQL 16 was
+healthy during testing. Pytest reports one existing Starlette/httpx
+deprecation warning.
 
 ### P1-BE-08 — Pill box, layout and warning
 
