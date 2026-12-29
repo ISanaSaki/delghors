@@ -22,7 +22,7 @@ when its acceptance criteria pass and the developer has run/checked it.
 | P1-BE-05 | Elder codes, consent and session replacement | 1 | Review | P1-BE-04 |
 | P1-BE-06 | Consent revoke, re-grant and warnings | 1 | Review | P1-BE-05 |
 | P1-BE-07 | Medicines and schedules | 1 | Review | P1-BE-04 |
-| P1-BE-08 | Pill box, layout and warning | 1 | Pending | P1-BE-04, P1-BE-07 |
+| P1-BE-08 | Pill box, layout and warning | 1 | Review | P1-BE-04, P1-BE-07 |
 | P1-BE-09 | Dose generation, catch-up, state resolution and actions | 1 | Pending | P1-BE-07, P1-BE-08 |
 | P1-BE-10 | Appointments | 1 | Pending | P1-BE-04 |
 | P1-BE-11 | Elder today and lazy maintenance | 1 | Pending | P1-BE-09, P1-BE-10 |
@@ -314,21 +314,26 @@ deprecation warning.
 
 ### P1-BE-08 — Pill box, layout and warning
 
-- [ ] B1–B4 match contract; one box per profile; 2/4/6.
-- [ ] Active elder gets `403 forbidden` on B2 and B3; elder may call B4.
-- [ ] One medicine per compartment and one compartment per medicine enforced
+- [x] B1–B4 match contract; one box per profile; size limited to 2/4/6.
+- [x] Active elder gets `403 forbidden` on B2 and B3; elder may call B4.
+- [x] One medicine per compartment and one compartment per medicine enforced
       by service and DB partial unique index; concurrent layout tests.
-- [ ] `PUT layout` replaces the whole map atomically; omitted active medicines
+- [x] `PUT layout` replaces the whole map atomically; omitted active medicines
       become outside the box; archived cannot be assigned.
-- [ ] Shrink conflict returns `409 box_shrink_conflict` with medication ids;
+- [x] Shrink conflict returns `409 box_shrink_conflict` with medication ids;
       no partial change.
-- [ ] Active layout change sets warning and clears prior acknowledgment; draft
+- [x] Active layout change sets warning and clears prior acknowledgment; draft
       changes and initial activation do not set warning.
-- [ ] Medicine archive with a compartment raises warning; outside-box archive
+- [x] Medicine archive with a compartment raises warning; outside-box archive
       does not.
-- [ ] Acknowledge allowed to elder or active manager, clears warning, records
+- [x] Acknowledge allowed to elder or active manager, clears warning, records
       actor/time, idempotent; audit entries.
-- [ ] Outside-box medicines have no highlight and no capacity limit.
+- [x] Outside-box medicines have no highlight and no capacity limit.
+
+Local verification: 137 pytest tests pass (8 new P1-BE-08 integration tests,
+including concurrent full-layout replacements). `ruff check .` and
+`ruff format --check .` pass. Docker PostgreSQL 16 was healthy during testing.
+Pytest reports one existing Starlette/httpx deprecation warning.
 
 ### P1-BE-09 — Dose generation, catch-up, state resolution and actions
 
