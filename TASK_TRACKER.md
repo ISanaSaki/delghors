@@ -153,8 +153,7 @@ and `ruff format --check` pass; Docker API image rebuilt, `/health` returned
 
 ### P1-BE-04 — Profiles, draft setup, expiry and settings (Review)
 
-Branch: `feat/p1-be-04-profiles-draft-setup` (uncommitted; awaiting developer
-review and commit permission).
+Branch: `feat/p1-be-04-profiles-draft-setup` (commit `06817da`).
 
 - [x] `POST/GET/PATCH` care profiles and `GET /care-profiles` match C4–C7.
 - [x] Active elder `PATCH /care-profiles/{id}` returns `403 forbidden`;
