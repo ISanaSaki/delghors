@@ -18,7 +18,7 @@ when its acceptance criteria pass and the developer has run/checked it.
 | P1-BE-01 | Backend skeleton and quality gates | 1 | Completed | P0-01 |
 | P1-BE-02 | Database and Alembic foundation | 1 | Completed | P1-BE-01 |
 | P1-BE-03 | Companion auth, sessions and password reset CLI | 1 | Review | P1-BE-02 |
-| P1-BE-04 | Profiles, draft setup, expiry and settings | 1 | Pending | P1-BE-03 |
+| P1-BE-04 | Profiles, draft setup, expiry and settings | 1 | Review | P1-BE-03 |
 | P1-BE-05 | Elder codes, consent and session replacement | 1 | Pending | P1-BE-04 |
 | P1-BE-06 | Consent revoke, re-grant and warnings | 1 | Pending | P1-BE-05 |
 | P1-BE-07 | Medicines and schedules | 1 | Pending | P1-BE-04 |
@@ -151,28 +151,37 @@ and `ruff format --check` pass; Docker API image rebuilt, `/health` returned
 `ok`, the five auth paths appear in `/openapi.json`, and
 `docker compose exec -T api python -m app.cli --help` works.
 
-### P1-BE-04 — Profiles, draft setup, expiry and settings
+### P1-BE-04 — Profiles, draft setup, expiry and settings (Review)
 
-- [ ] `POST/GET/PATCH` care profiles and `GET /care-profiles` match C4–C7.
-- [ ] Active elder `PATCH /care-profiles/{id}` returns `403 forbidden`;
+Branch: `feat/p1-be-04-profiles-draft-setup` (uncommitted; awaiting developer
+review and commit permission).
+
+- [x] `POST/GET/PATCH` care profiles and `GET /care-profiles` match C4–C7.
+- [x] Active elder `PATCH /care-profiles/{id}` returns `403 forbidden`;
       read via C6 works.
-- [ ] Creation makes: pending profile, one box (2/4/6, default 4), creator
+- [x] Creation makes: pending profile, one box (2/4/6, default 4), creator
       `setup` manager link, 7-day `setup_expires_at`.
-- [ ] Expiry purges all draft data and invalidates codes/sessions; audit keeps
+- [x] Expiry purges all draft data and invalidates codes/sessions; audit keeps
       UUID only; covered by fixed-clock and race tests.
-- [ ] Draft creator can edit draft; no dose events exist before activation.
-- [ ] Settings validation, catch-up through `now` before any timing change and
+- [x] Draft creator can edit draft; no dose events exist before activation.
+- [x] Settings validation, catch-up through `now` before any timing change and
       future-only recalculation rules from contract 4.7 tested.
-- [ ] Time zone change that would add a new future occurrence today for a
+- [x] Time zone change that would add a new future occurrence today for a
       medicine already confirmed today returns `409 duplicate_today_warning`
       with medication names and `confirmed_times` and leaves profile,
       watermark and events unchanged; with `confirm_duplicate_today=true` it
       applies and audits `meta.duplicate_today_acknowledged=true`.
-- [ ] Companion profile reads (`GET /care-profiles`, `GET /care-profiles/{id}`)
+- [x] Companion profile reads (`GET /care-profiles`, `GET /care-profiles/{id}`)
       run catch-up/generation (4.7).
-- [ ] Inaccessible/revoked profiles return `404`; companion cannot manage
+- [x] Inaccessible/revoked profiles return `404`; companion cannot manage
       another user's draft.
-- [ ] Audit rows for draft creation and settings changes.
+- [x] Audit rows for draft creation and settings changes.
+
+Local verification: 90 pytest tests pass (16 new C4–C7 integration tests plus
+time-zone/DST unit tests; all 71 prior tests still pass); `ruff check .` and
+`ruff format --check .` pass. Docker API image rebuilt with `tzdata`; container
+`/health` returned `ok`, `/openapi.json` lists both care-profile paths, and
+`ZoneInfo("Asia/Tehran")` works inside the image.
 
 ### P1-BE-05 — Elder codes, consent and session replacement
 

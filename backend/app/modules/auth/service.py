@@ -1,5 +1,6 @@
 from dataclasses import dataclass
 from datetime import datetime, timedelta
+from typing import Literal
 from uuid import UUID, uuid4
 
 from sqlalchemy.exc import IntegrityError
@@ -23,6 +24,7 @@ from app.core.security import (
     tokens_match,
     verify_password,
 )
+from app.db.mixins import set_updated_at
 from app.modules.audit import service as audit_service
 from app.modules.auth import repository as auth_repo
 from app.modules.auth.models import AuthSession, User
@@ -30,9 +32,13 @@ from app.modules.auth.schemas import (
     CompanionLoginRequest,
     CompanionRegisterRequest,
     MeResponse,
+    ProfileSummary,
     SessionResponse,
     UserSummary,
 )
+from app.modules.care_profiles.models import CareProfile
+
+SessionStage = Literal["full", "consent_pending"]
 
 
 class CompanionNotFoundError(Exception):
@@ -54,7 +60,10 @@ class IssuedSession:
 @dataclass(frozen=True)
 class AuthContext:
     session: AuthSession
-    user: User
+    actor_type: str
+    user: User | None
+    profile: CareProfile | None
+    session_stage: SessionStage
 
 
 def _rate_limited(retry_after: int) -> AppError:
@@ -345,29 +354,69 @@ async def authenticate_access_token(
     auth_session = await auth_repo.get_session_by_id(db, claims.session_id)
     if (
         auth_session is None
-        or auth_session.actor_type != "companion"
         or auth_session.actor_type != claims.actor_type
         or auth_session.revoked_at is not None
         or auth_session.expires_at <= now
     ):
         raise _unauthorized()
-    if auth_session.user_id is None:
-        raise _unauthorized()
-    user = await auth_repo.get_user_by_id(db, auth_session.user_id)
-    if user is None:
+
+    user: User | None = None
+    profile: CareProfile | None = None
+    if auth_session.actor_type == "companion":
+        if auth_session.user_id is None:
+            raise _unauthorized()
+        user = await auth_repo.get_user_by_id(db, auth_session.user_id)
+        if user is None:
+            raise _unauthorized()
+        stage: SessionStage = "full"
+    elif auth_session.actor_type == "elder":
+        if auth_session.care_profile_id is None:
+            raise _unauthorized()
+        from app.modules.care_profiles import service as care_profiles_service
+        from app.modules.care_profiles.expiry import purge_expired_drafts
+
+        await purge_expired_drafts(db, now=now)
+        profile = await care_profiles_service.get_profile_by_id(
+            db, auth_session.care_profile_id
+        )
+        if profile is None:
+            raise _unauthorized()
+        stage = "consent_pending" if profile.status == "pending_activation" else "full"
+    else:
         raise _unauthorized()
 
     auth_session.last_used_at = now
     await db.commit()
-    return AuthContext(session=auth_session, user=user)
+    return AuthContext(
+        session=auth_session,
+        actor_type=auth_session.actor_type,
+        user=user,
+        profile=profile,
+        session_stage=stage,
+    )
 
 
 def me_response(context: AuthContext) -> MeResponse:
+    if context.actor_type == "companion":
+        if context.user is None:
+            raise _unauthorized()
+        return MeResponse(
+            actor_type="companion",
+            session_stage="full",
+            user=_user_summary(context.user),
+            profile=None,
+        )
+    if context.profile is None:
+        raise _unauthorized()
     return MeResponse(
-        actor_type="companion",
-        session_stage="full",
-        user=_user_summary(context.user),
-        profile=None,
+        actor_type="elder",
+        session_stage=context.session_stage,
+        user=None,
+        profile=ProfileSummary(
+            id=context.profile.id,
+            elder_display_name=context.profile.elder_display_name,
+            status=context.profile.status,
+        ),
     )
 
 
@@ -434,7 +483,7 @@ async def reset_companion_password(
             raise CompanionNotFoundError
         user_id = user.id
         user.password_hash = new_hash
-        user.updated_at = now
+        set_updated_at(user, now)
         await auth_repo.revoke_user_sessions(
             db, user_id=user_id, now=now, reason="admin_password_reset"
         )

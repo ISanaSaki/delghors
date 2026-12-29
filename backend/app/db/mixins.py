@@ -1,11 +1,19 @@
 from datetime import datetime
+from typing import Any
 from uuid import UUID, uuid4
 
 from sqlalchemy import DateTime, text
 from sqlalchemy.dialects.postgresql import UUID as PG_UUID
 from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm.attributes import flag_modified
 
 from app.core.clock import utc_now
+
+
+def set_updated_at(instance: Any, value: datetime) -> None:
+    """Set updated_at and force it into the UPDATE even if the value is unchanged."""
+    instance.updated_at = value
+    flag_modified(instance, "updated_at")
 
 
 class UUIDPrimaryKeyMixin:

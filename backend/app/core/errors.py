@@ -33,6 +33,12 @@ _FIELD_MESSAGES: dict[str, str] = {
     ),
     "invalid_display_name": "نام نمایشی باید بین ۱ تا ۸۰ نویسه باشد.",
     "invalid_password": "رمز عبور باید بین ۸ تا ۱۲۸ نویسه باشد.",
+    "invalid_elder_display_name": "نام نمایشی باید بین ۱ تا ۸۰ نویسه باشد.",
+    "invalid_timezone": "منطقه‌ی زمانی باید یک نام معتبر IANA باشد.",
+    "invalid_dose_window": "پنجره‌ی زمانی دوز باید بین ۱۵ تا ۲۴۰ دقیقه باشد.",
+    "invalid_snooze": "مدت «بعداً» باید بین ۵ تا ۶۰ دقیقه باشد.",
+    "invalid_snooze_window": "مدت «بعداً» باید کمتر از پنجره‌ی زمانی دوز باشد.",
+    "invalid_pill_box_size": "اندازه‌ی جعبه باید ۲، ۴ یا ۶ باشد.",
 }
 
 
