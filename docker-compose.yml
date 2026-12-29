@@ -1,0 +1,61 @@
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-delghors}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-delghors_dev_only}
+      POSTGRES_DB: ${POSTGRES_DB:-delghors}
+    ports:
+      - "${POSTGRES_PORT:-5433}:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+
+  api:
+    build:
+      context: ./backend
+    environment:
+      DATABASE_URL: ${DATABASE_URL:-postgresql+asyncpg://delghors:delghors_dev_only@db:5432/delghors}
+      FRONTEND_BASE_URL: ${FRONTEND_BASE_URL:-http://localhost:5173}
+      SECRET_KEY: ${SECRET_KEY:-dev-only-secret-key-not-for-production}
+      LOGIN_CODE_PEPPER: ${LOGIN_CODE_PEPPER:-dev-only-pepper-not-for-production}
+      COOKIE_SECURE: ${COOKIE_SECURE:-false}
+      ACCESS_TOKEN_TTL_SECONDS: ${ACCESS_TOKEN_TTL_SECONDS:-900}
+      REFRESH_TOKEN_TTL_DAYS: ${REFRESH_TOKEN_TTL_DAYS:-30}
+      SETUP_DRAFT_TTL_HOURS: ${SETUP_DRAFT_TTL_HOURS:-168}
+      DOSE_WINDOW_DEFAULT_MINUTES: ${DOSE_WINDOW_DEFAULT_MINUTES:-60}
+      SNOOZE_DEFAULT_MINUTES: ${SNOOZE_DEFAULT_MINUTES:-15}
+      LOGIN_MAX_FAILURES: ${LOGIN_MAX_FAILURES:-5}
+      LOGIN_WINDOW_MINUTES: ${LOGIN_WINDOW_MINUTES:-15}
+      REGISTER_MAX_PER_HOUR: ${REGISTER_MAX_PER_HOUR:-10}
+      ELDER_REDEEM_MAX_ATTEMPTS: ${ELDER_REDEEM_MAX_ATTEMPTS:-10}
+      ELDER_REDEEM_WINDOW_MINUTES: ${ELDER_REDEEM_WINDOW_MINUTES:-5}
+      ELDER_LOGIN_CODE_TTL_MINUTES: ${ELDER_LOGIN_CODE_TTL_MINUTES:-5}
+      ELDER_LOGIN_CODE_MAX_ATTEMPTS: ${ELDER_LOGIN_CODE_MAX_ATTEMPTS:-5}
+      ELDER_LOGIN_CODE_RATE_LIMIT: ${ELDER_LOGIN_CODE_RATE_LIMIT:-5}
+      ELDER_LOGIN_CODE_WINDOW_MINUTES: ${ELDER_LOGIN_CODE_WINDOW_MINUTES:-15}
+      ELDER_SESSION_TTL_DAYS: ${ELDER_SESSION_TTL_DAYS:-365}
+    ports:
+      - "8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=2)",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 5s
+
+volumes:
+  pgdata:
