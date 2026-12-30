@@ -52,5 +52,20 @@ async def get_for_profile(
     return result.scalar_one_or_none()
 
 
+async def get_next_for_profile(
+    session: AsyncSession, profile_id: UUID, *, now: datetime
+) -> Appointment | None:
+    result = await session.execute(
+        select(Appointment)
+        .where(
+            Appointment.care_profile_id == profile_id,
+            Appointment.starts_at >= now,
+        )
+        .order_by(Appointment.starts_at.asc(), Appointment.id.asc())
+        .limit(1)
+    )
+    return result.scalar_one_or_none()
+
+
 async def delete(session: AsyncSession, appointment: Appointment) -> None:
     await session.delete(appointment)

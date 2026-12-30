@@ -6,6 +6,7 @@ from pydantic import BaseModel
 
 from app.core.serialization import UtcDatetime
 from app.modules.medications.schemas import MedicationRef
+from app.modules.pillbox.schemas import PillBoxView
 
 
 class DoseResponse(BaseModel):
@@ -31,3 +32,33 @@ class DoseResponse(BaseModel):
     can_undo_confirm: bool
     undo_until: UtcDatetime | None
     confirmed_times_today: list[UtcDatetime]
+
+
+class ElderTodayProfile(BaseModel):
+    id: UUID
+    elder_display_name: str
+    timezone: str
+    local_date: date
+    local_time: time
+
+
+class ElderTodayWarnings(BaseModel):
+    no_active_manager: bool
+
+
+class NextAppointment(BaseModel):
+    id: UUID
+    doctor_name: str
+    starts_at: UtcDatetime
+    specialty: str | None
+    location: str | None
+
+
+class ElderTodayResponse(BaseModel):
+    server_time: UtcDatetime
+    profile: ElderTodayProfile
+    box: PillBoxView
+    warnings: ElderTodayWarnings
+    doses: list[DoseResponse]
+    overdue: list[DoseResponse]
+    next_appointment: NextAppointment | None

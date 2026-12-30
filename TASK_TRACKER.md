@@ -25,7 +25,7 @@ when its acceptance criteria pass and the developer has run/checked it.
 | P1-BE-08 | Pill box, layout and warning | 1 | Review | P1-BE-04, P1-BE-07 |
 | P1-BE-09 | Dose generation, catch-up, state resolution and actions | 1 | Review | P1-BE-07, P1-BE-08 |
 | P1-BE-10 | Appointments | 1 | Review | P1-BE-04 |
-| P1-BE-11 | Elder today and lazy maintenance | 1 | Pending | P1-BE-09, P1-BE-10 |
+| P1-BE-11 | Elder today and lazy maintenance | 1 | Review | P1-BE-09, P1-BE-10 |
 | P1-BE-12 | Permissions, audit and API review | 1 | Pending | P1-BE-03..P1-BE-11 |
 | P1-FE-01 | Frontend foundation and design system | 1 | Pending | P0-01 |
 | P1-FE-02 | Public pages and companion auth | 1 | Pending | P1-FE-01, P1-BE-03 |
@@ -410,11 +410,11 @@ deprecation warning.
 
 ### P1-BE-11 — Elder today and lazy maintenance
 
-- [ ] D1 runs catch-up/generation and overdue resolution first, then returns
+- [x] D1 runs catch-up/generation and overdue resolution first, then returns
       `server_time`, local date/time, box, warnings, today's doses (including
       catch-up `unknown`), overdue late-confirmable list, next future
       appointment.
-- [ ] Cross-midnight carry-over: `doses` also includes earlier-local-date
+- [x] Cross-midnight carry-over: `doses` also includes earlier-local-date
       events still `scheduled` with `now < deadline_at` (including snoozed) and
       `confirmed` with `now <= confirmed_at + 2 minutes`, ordered by
       `scheduled_at` then `id`, with original date/time and
@@ -422,15 +422,22 @@ deprecation warning.
       23:30 dose window 60 stays at 00:05; 23:59 confirm undoable at 00:00:30
       and gone at 00:02; expired carry-over moves to `overdue` within
       `late_until_at`; confirmed never in `overdue`).
-- [ ] Overdue includes only earlier dates with unconfirmed/unknown before
+- [x] Overdue includes only earlier dates with unconfirmed/unknown before
       `late_until_at`; today's late-confirmable events stay in `doses` only.
-- [ ] Cancelled events never returned; confirmed events not in overdue; a
+- [x] Cancelled events never returned; confirmed events not in overdue; a
       carry-over scheduled event past deadline is resolved to
       unconfirmed/unknown before classification.
-- [ ] Lazy expiry purge and overdue resolution run before reads/actions where
+- [x] Lazy expiry purge and overdue resolution run before reads/actions where
       contract requires; tests cover expired draft, expired challenge, cutoff.
-- [ ] D5 undo-confirm is wired through the dose actions and covered.
-- [ ] No N+1 queries in today/profile list endpoints; indexes used.
+- [x] D5 undo-confirm is wired through the dose actions and covered.
+- [x] No N+1 queries in today/profile list endpoints; indexes used.
+
+Local verification: 167 pytest tests pass, including 5 new D1 integration
+tests; `ruff check .` and `ruff format --check .` pass. The D1 query-count
+test confirms the SQL SELECT count remains constant when the response grows
+from 1 to 20 doses. Existing draft-expiry and expired-challenge coverage
+remains green. Pytest reports the existing Starlette/httpx deprecation warning;
+GitHub CI has not run.
 
 ### P1-BE-12 — Permissions, audit and API review
 

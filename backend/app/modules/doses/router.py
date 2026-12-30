@@ -4,9 +4,20 @@ from fastapi import APIRouter
 
 from app.api.v1.deps import CurrentAuth, DbSession, Now
 from app.modules.doses import service as doses_service
-from app.modules.doses.schemas import DoseResponse
+from app.modules.doses import today as today_service
+from app.modules.doses.schemas import DoseResponse, ElderTodayResponse
 
 router = APIRouter(prefix="/elder/doses", tags=["doses"])
+today_router = APIRouter(prefix="/elder", tags=["elder"])
+
+
+@today_router.get("/today", response_model=ElderTodayResponse)
+async def get_elder_today(
+    auth: CurrentAuth,
+    db: DbSession,
+    now: Now,
+) -> ElderTodayResponse:
+    return await today_service.get_elder_today(db, auth=auth, now=now)
 
 
 @router.post("/{dose_id}/present", response_model=DoseResponse)

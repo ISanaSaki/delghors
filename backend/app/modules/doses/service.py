@@ -100,6 +100,16 @@ async def _dose_response(
         for medication_id, confirmed_at in confirmed_events
         if medication_id == event.medication_id
     )
+    return build_dose_response(event, medication, confirmed_times, now=now)
+
+
+def build_dose_response(
+    event: DoseEvent,
+    medication: Medication,
+    confirmed_times: list[datetime],
+    *,
+    now: datetime,
+) -> DoseResponse:
     can_confirm = (
         event.status == "scheduled" and event.scheduled_at <= now < event.deadline_at
     )
