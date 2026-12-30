@@ -2,7 +2,7 @@ from datetime import UTC, datetime
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import select, text, update
+from sqlalchemy import case, select, text, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -52,6 +52,44 @@ async def list_future_scheduled(
         .order_by(DoseEvent.scheduled_at.asc(), DoseEvent.id.asc())
     )
     return list(result.scalars().all())
+
+
+async def get_event_for_profile(
+    session: AsyncSession,
+    profile_id: UUID,
+    event_id: UUID,
+    *,
+    for_update: bool = False,
+) -> DoseEvent | None:
+    statement = select(DoseEvent).where(
+        DoseEvent.care_profile_id == profile_id,
+        DoseEvent.id == event_id,
+    )
+    if for_update:
+        statement = statement.with_for_update()
+    result = await session.execute(statement)
+    return result.scalar_one_or_none()
+
+
+async def resolve_overdue_for_profile(
+    session: AsyncSession, profile_id: UUID, *, now: datetime
+) -> None:
+    await session.execute(
+        update(DoseEvent)
+        .where(
+            DoseEvent.care_profile_id == profile_id,
+            DoseEvent.status == "scheduled",
+            DoseEvent.deadline_at <= now,
+        )
+        .values(
+            status=case(
+                (DoseEvent.first_presented_at.is_not(None), "unconfirmed"),
+                else_="unknown",
+            ),
+            updated_at=now,
+        )
+        .execution_options(synchronize_session=False)
+    )
 
 
 async def non_cancelled_event_keys(

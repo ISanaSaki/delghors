@@ -23,7 +23,7 @@ when its acceptance criteria pass and the developer has run/checked it.
 | P1-BE-06 | Consent revoke, re-grant and warnings | 1 | Review | P1-BE-05 |
 | P1-BE-07 | Medicines and schedules | 1 | Review | P1-BE-04 |
 | P1-BE-08 | Pill box, layout and warning | 1 | Review | P1-BE-04, P1-BE-07 |
-| P1-BE-09 | Dose generation, catch-up, state resolution and actions | 1 | Pending | P1-BE-07, P1-BE-08 |
+| P1-BE-09 | Dose generation, catch-up, state resolution and actions | 1 | Review | P1-BE-07, P1-BE-08 |
 | P1-BE-10 | Appointments | 1 | Pending | P1-BE-04 |
 | P1-BE-11 | Elder today and lazy maintenance | 1 | Pending | P1-BE-09, P1-BE-10 |
 | P1-BE-12 | Permissions, audit and API review | 1 | Pending | P1-BE-03..P1-BE-11 |
@@ -337,39 +337,39 @@ Pytest reports one existing Starlette/httpx deprecation warning.
 
 ### P1-BE-09 — Dose generation, catch-up, state resolution and actions
 
-- [ ] `care_profiles.dose_generated_through`: null while pending, equals
+- [x] `care_profiles.dose_generated_through`: null while pending, equals
       `activated_at` at activation, advanced to `now` by every generation or
       catch-up run, never moves backwards.
-- [ ] Catch-up materializes every missed occurrence in
+- [x] Catch-up materializes every missed occurrence in
       `(dose_generated_through, now]` as `unknown` with null
       `first_presented_at` and `snooze_count=0`; test a gap longer than 7 days so
       the horizon was exhausted; occurrences already materialized in the
       horizon are not downgraded; catch-up `unknown` events within an open
       window are confirmable and record `on_time` before deadline.
-- [ ] Timing mutations (consent accept, medicine archive, schedule
+- [x] Timing mutations (consent accept, medicine archive, schedule
       create/edit/delete, time zone, window/snooze) run catch-up under the old
       definitions through `now` first, then apply the change; changed
       definitions never create events at or before `now` (tests: schedule whose
       time already passed today; time zone change after a gap).
-- [ ] Generation idempotent (`(schedule_id, scheduled_at)` non-cancelled unique)
+- [x] Generation idempotent (`(schedule_id, scheduled_at)` non-cancelled unique)
       under repeated and concurrent calls; profile row lock serializes
       watermark; concurrent generation vs timing mutation test.
-- [ ] Window/snooze snapshots, timezone rebuild, schedule/medicine rebuild rules
+- [x] Window/snooze snapshots, timezone rebuild, schedule/medicine rebuild rules
       from 4.6–4.8 tested.
-- [ ] Overdue resolution: presented -> `unconfirmed`; not presented -> `unknown`;
+- [x] Overdue resolution: presented -> `unconfirmed`; not presented -> `unknown`;
       exact boundary `now == deadline_at` is late, not on time.
-- [ ] Late cutoff is end of profile-local date of deadline; 23:30 example and
+- [x] Late cutoff is end of profile-local date of deadline; 23:30 example and
       00:10 example tested; cutoff inclusive.
-- [ ] Present gates and `first_presented_at` idempotency tested.
-- [ ] Snooze once, 15 default, custom, too-late, already-used, during-snooze,
+- [x] Present gates and `first_presented_at` idempotency tested.
+- [x] Snooze once, 15 default, custom, too-late, already-used, during-snooze,
       confirm while snoozed; snoozed reminder becomes due at `snoozed_until`.
-- [ ] Confirm: `now < scheduled_at` -> `409 dose_not_due` (tests at
+- [x] Confirm: `now < scheduled_at` -> `409 dose_not_due` (tests at
       `scheduled_at - 1s` and `now == scheduled_at` allowed); before deadline ->
       `on_time`; after deadline to late cutoff -> `late` for
       unconfirmed/unknown; repeated confirm idempotent (even after cutoff; does
       not reset `confirmed_at` or the undo window); after cutoff ->
       `late_window_closed`; cancelled -> `dose_cancelled`.
-- [ ] Undo confirm (D5): within 2 minutes restores each previous status
+- [x] Undo confirm (D5): within 2 minutes restores each previous status
       (`scheduled` before deadline, `unconfirmed`, `unknown`); clears
       `confirmation_timing`, `confirmed_at` and `pre_confirm_status`; keeps
       `first_presented_at`, `snooze_count` and `snoozed_until`; undo after the
@@ -379,16 +379,22 @@ Pytest reports one existing Starlette/httpx deprecation warning.
       undone -> `409 dose_not_confirmed`; confirm after undo starts a new
       window; concurrent undo test; `dose.confirm_undone` audit carries
       original timing and restored status, no health details.
-- [ ] `can_confirm`, `can_confirm_late`, `can_snooze`, `can_undo_confirm` and
+- [x] `can_confirm`, `can_confirm_late`, `can_snooze`, `can_undo_confirm` and
       `undo_until` match server rules.
-- [ ] `confirmed_times_today` on every Dose response: ascending `confirmed_at`
+- [x] `confirmed_times_today` on every Dose response: ascending `confirmed_at`
       values of non-cancelled confirmed doses of the same medicine scheduled on
       profile-local today; includes the dose itself when confirmed; excludes
       other medicines and other scheduled days; empty array otherwise.
-- [ ] Only elder session can present/snooze/confirm/undo; companion gets 403
+- [x] Only elder session can present/snooze/confirm/undo; companion gets 403
       and cannot touch another profile (404).
-- [ ] No `skipped` in any response; audit rows for snooze, confirm (timing) and
+- [x] No `skipped` in any response; audit rows for snooze, confirm (timing) and
       undo, no health details.
+
+Local verification: 157 pytest tests pass (20 new P1-BE-09 integration cases,
+including long-gap catch-up, concurrent generation/mutation, and fixed-clock
+action boundaries). `ruff check .` and `ruff format --check .` pass. Docker
+PostgreSQL 16 was healthy during testing. Pytest reports one existing
+Starlette/httpx deprecation warning.
 
 ### P1-BE-10 — Appointments
 
