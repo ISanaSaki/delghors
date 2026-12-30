@@ -4,6 +4,7 @@ from uuid import UUID
 from fastapi import APIRouter, Query, status
 
 from app.api.v1.deps import CurrentAuth, DbSession, Now
+from app.core.errors import error_responses
 from app.modules.medications import service as medications_service
 from app.modules.medications.schemas import (
     MedicationCreateRequest,
@@ -16,10 +17,18 @@ from app.modules.medications.schemas import (
     ScheduleUpdateRequest,
 )
 
-router = APIRouter(prefix="/care-profiles", tags=["medications", "schedules"])
+router = APIRouter(
+    prefix="/care-profiles",
+    tags=["medications", "schedules"],
+    responses=error_responses(500),
+)
 
 
-@router.get("/{profile_id}/medications", response_model=PaginatedMedications)
+@router.get(
+    "/{profile_id}/medications",
+    response_model=PaginatedMedications,
+    responses=error_responses(401, 403, 404, 422),
+)
 async def list_medications(
     profile_id: UUID,
     auth: CurrentAuth,
@@ -46,6 +55,7 @@ async def list_medications(
     "/{profile_id}/medications",
     response_model=MedicationResponse,
     status_code=status.HTTP_201_CREATED,
+    responses=error_responses(400, 401, 403, 404, 409, 422),
 )
 async def create_medication(
     profile_id: UUID,
@@ -60,7 +70,9 @@ async def create_medication(
 
 
 @router.get(
-    "/{profile_id}/medications/{medication_id}", response_model=MedicationResponse
+    "/{profile_id}/medications/{medication_id}",
+    response_model=MedicationResponse,
+    responses=error_responses(401, 403, 404, 409, 422),
 )
 async def get_medication(
     profile_id: UUID,
@@ -79,7 +91,9 @@ async def get_medication(
 
 
 @router.patch(
-    "/{profile_id}/medications/{medication_id}", response_model=MedicationResponse
+    "/{profile_id}/medications/{medication_id}",
+    response_model=MedicationResponse,
+    responses=error_responses(400, 401, 403, 404, 409, 422),
 )
 async def update_medication(
     profile_id: UUID,
@@ -100,7 +114,9 @@ async def update_medication(
 
 
 @router.delete(
-    "/{profile_id}/medications/{medication_id}", response_model=MedicationResponse
+    "/{profile_id}/medications/{medication_id}",
+    response_model=MedicationResponse,
+    responses=error_responses(401, 403, 404, 409, 422),
 )
 async def archive_medication(
     profile_id: UUID,
@@ -118,7 +134,11 @@ async def archive_medication(
     )
 
 
-@router.get("/{profile_id}/schedules", response_model=PaginatedSchedules)
+@router.get(
+    "/{profile_id}/schedules",
+    response_model=PaginatedSchedules,
+    responses=error_responses(401, 403, 404, 422),
+)
 async def list_schedules(
     profile_id: UUID,
     auth: CurrentAuth,
@@ -145,6 +165,7 @@ async def list_schedules(
     "/{profile_id}/medications/{medication_id}/schedules",
     response_model=ScheduleResponse,
     status_code=status.HTTP_201_CREATED,
+    responses=error_responses(400, 401, 403, 404, 409, 422),
 )
 async def create_schedule(
     profile_id: UUID,
@@ -164,7 +185,11 @@ async def create_schedule(
     )
 
 
-@router.patch("/{profile_id}/schedules/{schedule_id}", response_model=ScheduleResponse)
+@router.patch(
+    "/{profile_id}/schedules/{schedule_id}",
+    response_model=ScheduleResponse,
+    responses=error_responses(400, 401, 403, 404, 409, 422),
+)
 async def update_schedule(
     profile_id: UUID,
     schedule_id: UUID,
@@ -183,7 +208,11 @@ async def update_schedule(
     )
 
 
-@router.delete("/{profile_id}/schedules/{schedule_id}", response_model=ScheduleResponse)
+@router.delete(
+    "/{profile_id}/schedules/{schedule_id}",
+    response_model=ScheduleResponse,
+    responses=error_responses(401, 403, 404, 409, 422),
+)
 async def cancel_schedule(
     profile_id: UUID,
     schedule_id: UUID,

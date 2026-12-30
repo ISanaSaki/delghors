@@ -90,6 +90,12 @@ async def active_schedules_for_profile(
     return await medications_repo.list_active_schedules_for_profile(db, profile_id)
 
 
+async def active_schedules_for_profiles(
+    db: AsyncSession, profile_ids: list[UUID]
+) -> list[tuple[Medication, Schedule]]:
+    return await medications_repo.list_active_schedules_for_profiles(db, profile_ids)
+
+
 async def _profile_context(
     db: AsyncSession,
     profile_id: UUID,

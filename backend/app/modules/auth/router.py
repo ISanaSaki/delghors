@@ -1,6 +1,7 @@
 from fastapi import APIRouter, Request, Response, status
 
 from app.api.v1.deps import AppSettings, CurrentAuth, DbSession, Now
+from app.core.errors import error_responses
 from app.modules.auth import service as auth_service
 from app.modules.auth.cookies import (
     CSRF_COOKIE,
@@ -18,7 +19,11 @@ from app.modules.auth.schemas import (
     SessionResponse,
 )
 
-router = APIRouter(prefix="/auth", tags=["auth"])
+router = APIRouter(
+    prefix="/auth",
+    tags=["auth"],
+    responses=error_responses(500),
+)
 
 
 def _client_ip(request: Request) -> str:
@@ -43,6 +48,7 @@ def _apply_issued_cookies(
     "/companion/register",
     response_model=SessionResponse,
     status_code=status.HTTP_201_CREATED,
+    responses=error_responses(400, 409, 422, 429),
 )
 async def register_companion(
     payload: CompanionRegisterRequest,
@@ -59,7 +65,11 @@ async def register_companion(
     return issued.response
 
 
-@router.post("/companion/login", response_model=SessionResponse)
+@router.post(
+    "/companion/login",
+    response_model=SessionResponse,
+    responses=error_responses(400, 401, 422, 429),
+)
 async def login_companion(
     payload: CompanionLoginRequest,
     request: Request,
@@ -75,7 +85,11 @@ async def login_companion(
     return issued.response
 
 
-@router.post("/elder/redeem", response_model=SessionResponse)
+@router.post(
+    "/elder/redeem",
+    response_model=SessionResponse,
+    responses=error_responses(400, 401, 409, 422, 429),
+)
 async def redeem_elder_code(
     payload: ElderRedeemRequest,
     request: Request,
@@ -91,7 +105,11 @@ async def redeem_elder_code(
     return issued.response
 
 
-@router.post("/refresh", response_model=SessionResponse)
+@router.post(
+    "/refresh",
+    response_model=SessionResponse,
+    responses=error_responses(401, 403),
+)
 async def refresh(
     request: Request,
     response: Response,
@@ -111,7 +129,11 @@ async def refresh(
     return issued.response
 
 
-@router.post("/logout", status_code=status.HTTP_204_NO_CONTENT)
+@router.post(
+    "/logout",
+    status_code=status.HTTP_204_NO_CONTENT,
+    responses=error_responses(400, 401, 403, 409, 422),
+)
 async def logout(
     request: Request,
     db: DbSession,
@@ -132,6 +154,6 @@ async def logout(
     return response
 
 
-@router.get("/me", response_model=MeResponse)
+@router.get("/me", response_model=MeResponse, responses=error_responses(401))
 async def me(context: CurrentAuth) -> MeResponse:
     return auth_service.me_response(context)

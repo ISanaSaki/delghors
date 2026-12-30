@@ -4,9 +4,21 @@ from typing import Any
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from pydantic import BaseModel, Field
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 logger = logging.getLogger(__name__)
+
+_ERROR_DESCRIPTIONS = {
+    400: "The request body is malformed.",
+    401: "Authentication is required or the session is invalid.",
+    403: "The authenticated actor is not allowed to perform this action.",
+    404: "The requested resource is not available.",
+    409: "The request conflicts with the current resource state.",
+    422: "The request fields are invalid.",
+    429: "The request rate limit was exceeded.",
+    500: "An unexpected server error occurred.",
+}
 
 _GENERIC_MESSAGES: dict[int, tuple[str, str]] = {
     400: ("bad_request", "درخواست نامعتبر است."),
@@ -17,6 +29,41 @@ _GENERIC_MESSAGES: dict[int, tuple[str, str]] = {
     409: ("conflict", "این درخواست با وضعیت فعلی سازگار نیست."),
     429: ("rate_limited", "تعداد درخواست‌ها زیاد است؛ کمی بعد دوباره تلاش کنید."),
 }
+
+
+class ErrorDetail(BaseModel):
+    code: str = Field(
+        description="Stable machine-readable error code.",
+        examples=[
+            "unauthorized",
+            "forbidden",
+            "not_found",
+            "profile_not_active",
+            "duplicate_schedule",
+            "duplicate_today_warning",
+            "logout_confirmation_required",
+            "dose_not_due",
+            "dose_not_found",
+            "validation_error",
+        ],
+    )
+    message: str
+    details: Any
+
+
+class ErrorEnvelope(BaseModel):
+    error: ErrorDetail
+
+
+def error_responses(*status_codes: int) -> dict[int, dict[str, Any]]:
+    return {
+        status_code: {
+            "model": ErrorEnvelope,
+            "description": _ERROR_DESCRIPTIONS[status_code],
+        }
+        for status_code in status_codes
+    }
+
 
 _FIELD_MESSAGES: dict[str, str] = {
     "missing": "این فیلد الزامی است.",
@@ -163,5 +210,5 @@ def register_error_handlers(app: FastAPI) -> None:
     async def handle_unexpected_error(
         _request: Request, exc: Exception
     ) -> JSONResponse:
-        logger.exception("Unhandled server error", exc_info=exc)
+        logger.error("Unhandled server error (%s)", type(exc).__name__)
         return error_response(500, "internal_error", "خطای داخلی سرور.")

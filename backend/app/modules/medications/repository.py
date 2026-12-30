@@ -52,6 +52,28 @@ async def list_active_schedules_for_profile(
     return [(row[0], row[1]) for row in result.all()]
 
 
+async def list_active_schedules_for_profiles(
+    session: AsyncSession, profile_ids: list[UUID]
+) -> list[tuple[Medication, Schedule]]:
+    if not profile_ids:
+        return []
+    result = await session.execute(
+        select(Medication, Schedule)
+        .join(Schedule, Schedule.medication_id == Medication.id)
+        .where(
+            Medication.care_profile_id.in_(profile_ids),
+            Medication.status == "active",
+            Schedule.cancelled_at.is_(None),
+        )
+        .order_by(
+            Medication.care_profile_id.asc(),
+            Medication.id.asc(),
+            Schedule.id.asc(),
+        )
+    )
+    return [(row[0], row[1]) for row in result.all()]
+
+
 async def get_medication_for_profile(
     session: AsyncSession,
     profile_id: UUID,

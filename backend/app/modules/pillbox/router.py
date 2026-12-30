@@ -3,6 +3,7 @@ from uuid import UUID
 from fastapi import APIRouter
 
 from app.api.v1.deps import CurrentAuth, DbSession, Now
+from app.core.errors import error_responses
 from app.modules.pillbox import service as pillbox_service
 from app.modules.pillbox.schemas import (
     PillBoxLayoutUpdateRequest,
@@ -10,10 +11,18 @@ from app.modules.pillbox.schemas import (
     PillBoxView,
 )
 
-router = APIRouter(prefix="/care-profiles", tags=["pill-box"])
+router = APIRouter(
+    prefix="/care-profiles",
+    tags=["pill-box"],
+    responses=error_responses(500),
+)
 
 
-@router.get("/{profile_id}/pill-box", response_model=PillBoxView)
+@router.get(
+    "/{profile_id}/pill-box",
+    response_model=PillBoxView,
+    responses=error_responses(401, 403, 404, 409, 422),
+)
 async def get_pill_box(
     profile_id: UUID,
     auth: CurrentAuth,
@@ -25,7 +34,11 @@ async def get_pill_box(
     )
 
 
-@router.patch("/{profile_id}/pill-box", response_model=PillBoxView)
+@router.patch(
+    "/{profile_id}/pill-box",
+    response_model=PillBoxView,
+    responses=error_responses(400, 401, 403, 404, 409, 422),
+)
 async def update_pill_box_size(
     profile_id: UUID,
     payload: PillBoxSizeUpdateRequest,
@@ -38,7 +51,11 @@ async def update_pill_box_size(
     )
 
 
-@router.put("/{profile_id}/pill-box/layout", response_model=PillBoxView)
+@router.put(
+    "/{profile_id}/pill-box/layout",
+    response_model=PillBoxView,
+    responses=error_responses(400, 401, 403, 404, 409, 422),
+)
 async def replace_pill_box_layout(
     profile_id: UUID,
     payload: PillBoxLayoutUpdateRequest,
@@ -51,7 +68,11 @@ async def replace_pill_box_layout(
     )
 
 
-@router.post("/{profile_id}/pill-box/acknowledge-layout", response_model=PillBoxView)
+@router.post(
+    "/{profile_id}/pill-box/acknowledge-layout",
+    response_model=PillBoxView,
+    responses=error_responses(401, 403, 404, 409, 422),
+)
 async def acknowledge_pill_box_layout(
     profile_id: UUID,
     auth: CurrentAuth,

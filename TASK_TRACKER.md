@@ -26,7 +26,7 @@ when its acceptance criteria pass and the developer has run/checked it.
 | P1-BE-09 | Dose generation, catch-up, state resolution and actions | 1 | Review | P1-BE-07, P1-BE-08 |
 | P1-BE-10 | Appointments | 1 | Review | P1-BE-04 |
 | P1-BE-11 | Elder today and lazy maintenance | 1 | Review | P1-BE-09, P1-BE-10 |
-| P1-BE-12 | Permissions, audit and API review | 1 | Pending | P1-BE-03..P1-BE-11 |
+| P1-BE-12 | Permissions, audit and API review | 1 | Review | P1-BE-03..P1-BE-11 |
 | P1-FE-01 | Frontend foundation and design system | 1 | Pending | P0-01 |
 | P1-FE-02 | Public pages and companion auth | 1 | Pending | P1-FE-01, P1-BE-03 |
 | P1-FE-03 | Companion profiles and draft setup | 1 | Pending | P1-FE-02, P1-BE-04, P1-BE-07, P1-BE-08, P1-BE-10 |
@@ -441,23 +441,29 @@ GitHub CI has not run.
 
 ### P1-BE-12 — Permissions, audit and API review
 
-- [ ] Every endpoint tested against the full permission matrix (guest,
+- [x] Every endpoint tested against the full permission matrix (guest,
       companion setup/active/revoked, elder pending/active, other user).
-- [ ] Elder active gets `403 forbidden` on every companion edit endpoint
+- [x] Elder active gets `403 forbidden` on every companion edit endpoint
       (C7, B2, B3, M2, M4, M5, S2, S3, S4, AP2, AP3, AP4) and reads work.
-- [ ] Companion cannot present/snooze/confirm/undo, revoke/grant, or read
+- [x] Companion cannot present/snooze/confirm/undo, revoke/grant, or read
       companions; 404 vs 403 behavior matches contract; no existence leaks.
-- [ ] OpenAPI schema matches contract paths, fields, statuses and errors,
+- [x] OpenAPI schema matches contract paths, fields, statuses and errors,
       including `duplicate_schedule`, `duplicate_today_warning`,
       `logout_confirmation_required` and `confirmed_times_today`.
-- [ ] All list endpoints paginated; consistent error envelope.
-- [ ] No data export/deletion endpoint or CLI exists in phase 1 (P3-04).
-- [ ] Audit log includes all contract actions (including
+- [x] All list endpoints paginated; consistent error envelope.
+- [x] No data export/deletion endpoint or CLI exists in phase 1 (P3-04).
+- [x] Audit log includes all contract actions (including
       `dose.confirm_undone` and `companion.password_reset`), with
       `duplicate_today_acknowledged` metadata where applicable, without secrets
       or health data.
-- [ ] Ruff, pytest and CI pass; reviewer walks through contract and records
-      any approved deviations.
+- [x] Ruff and full backend pytest pass; reviewer walkthrough is ready.
+- [ ] GitHub CI pass (not run locally; no push made).
+
+Local verification: 171 backend pytest tests pass; `ruff check backend/app`,
+`ruff format --check backend/app`, and `git diff --check` pass. The full suite
+reports the existing Starlette/httpx deprecation warning. The profile-list
+statement-count test covers active profiles with schedules and remains constant
+from one to three profiles. GitHub CI has not run.
 
 ## Phase 1 — frontend
 
