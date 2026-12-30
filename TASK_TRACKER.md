@@ -1,6 +1,6 @@
 # TASK_TRACKER.md — Del-Ghors
 
-Current phase: **Phase 1 — backend foundation in progress**. Contract and
+Current phase: **Phase 1 — frontend foundation in review**. Contract and
 tracker were explicitly approved by the developer on 2026-12-28; implementation
 started with `P1-BE-01` on its feature branch. Tasks without approval remain
 Pending.
@@ -27,7 +27,7 @@ when its acceptance criteria pass and the developer has run/checked it.
 | P1-BE-10 | Appointments | 1 | Review | P1-BE-04 |
 | P1-BE-11 | Elder today and lazy maintenance | 1 | Review | P1-BE-09, P1-BE-10 |
 | P1-BE-12 | Permissions, audit and API review | 1 | Review | P1-BE-03..P1-BE-11 |
-| P1-FE-01 | Frontend foundation and design system | 1 | Pending | P0-01 |
+| P1-FE-01 | Frontend foundation and design system | 1 | Review | P0-01 |
 | P1-FE-02 | Public pages and companion auth | 1 | Pending | P1-FE-01, P1-BE-03 |
 | P1-FE-03 | Companion profiles and draft setup | 1 | Pending | P1-FE-02, P1-BE-04, P1-BE-07, P1-BE-08, P1-BE-10 |
 | P1-FE-04 | Sign-in code, elder entry and consent | 1 | Pending | P1-FE-02, P1-BE-05 |
@@ -469,15 +469,21 @@ from one to three profiles. GitHub CI has not run.
 
 ### P1-FE-01 — Frontend foundation and design system
 
-- [ ] Vite, React, TS strict, Tailwind, Router, TanStack Query, RHF + Zod,
+- [x] Vite, React, TS strict, Tailwind, Router, TanStack Query, RHF + Zod,
       Vitest, Testing Library; CI runs lint/typecheck/tests.
-- [ ] Local Vazirmatn, RTL, calm blue/high-contrast tokens, 18px+ base,
+- [x] Local Vazirmatn, RTL, calm blue/high-contrast tokens, 18px+ base,
       48px targets; layout and form primitives.
-- [ ] API client with generated types, in-memory access token, refresh/CSRF,
+- [x] API client with generated types, in-memory access token, refresh/CSRF,
       error envelope display; refresh retries safely (elder refresh cookie is
       stable); route guards for companion, elder pending/active, and elder
       read-only vs companion editor routes.
-- [ ] No external CDN, TTS, QR or font requests.
+- [x] No external CDN, TTS, QR or font requests.
+
+Local verification: `npm ci`, `npm run lint`, `npm test` (8 tests),
+`npm run typecheck`, and `npm run build` pass. OpenAPI types regenerated
+successfully from the local API. The page rendered in the browser with Persian
+RTL document settings and locally bundled Vazirmatn. GitHub Actions has not
+run for this branch.
 
 ### P1-FE-02 — Public pages and companion auth
 
