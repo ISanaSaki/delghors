@@ -24,7 +24,7 @@ when its acceptance criteria pass and the developer has run/checked it.
 | P1-BE-07 | Medicines and schedules | 1 | Review | P1-BE-04 |
 | P1-BE-08 | Pill box, layout and warning | 1 | Review | P1-BE-04, P1-BE-07 |
 | P1-BE-09 | Dose generation, catch-up, state resolution and actions | 1 | Review | P1-BE-07, P1-BE-08 |
-| P1-BE-10 | Appointments | 1 | Pending | P1-BE-04 |
+| P1-BE-10 | Appointments | 1 | Review | P1-BE-04 |
 | P1-BE-11 | Elder today and lazy maintenance | 1 | Pending | P1-BE-09, P1-BE-10 |
 | P1-BE-12 | Permissions, audit and API review | 1 | Pending | P1-BE-03..P1-BE-11 |
 | P1-FE-01 | Frontend foundation and design system | 1 | Pending | P0-01 |
@@ -398,10 +398,15 @@ Starlette/httpx deprecation warning.
 
 ### P1-BE-10 — Appointments
 
-- [ ] AP1–AP4 work with pagination, UTC validation, from/to filters and sort.
-- [ ] Setup creator/active manager can create, edit and delete; active elder
+- [x] AP1–AP4 work with pagination, UTC validation, from/to filters and sort.
+- [x] Setup creator/active manager can create, edit and delete; active elder
       can read AP1 only and gets `403 forbidden` on AP2/AP3/AP4.
-- [ ] Audit on create/update/delete; 204 on delete; no reminders sent.
+- [x] Audit on create/update/delete; 204 on delete; no reminders sent.
+
+Local verification: 162 pytest tests pass (5 new P1-BE-10 integration tests).
+`ruff check .` and `ruff format --check .` pass. Docker PostgreSQL 16 was
+healthy during testing. Pytest reports one existing Starlette/httpx
+deprecation warning.
 
 ### P1-BE-11 — Elder today and lazy maintenance
 

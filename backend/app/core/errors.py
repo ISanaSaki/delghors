@@ -39,6 +39,13 @@ _FIELD_MESSAGES: dict[str, str] = {
     "invalid_snooze": "مدت «بعداً» باید بین ۵ تا ۶۰ دقیقه باشد.",
     "invalid_snooze_window": "مدت «بعداً» باید کمتر از پنجره‌ی زمانی دوز باشد.",
     "invalid_pill_box_size": "اندازه‌ی جعبه باید ۲، ۴ یا ۶ باشد.",
+    "invalid_doctor_name": "نام پزشک باید بین ۱ تا ۱۲۰ نویسه باشد.",
+    "invalid_specialty": "تخصص باید حداکثر ۱۲۰ نویسه باشد.",
+    "invalid_location": "نشانی باید حداکثر ۲۰۰ نویسه باشد.",
+    "invalid_appointment_datetime": (
+        "زمان نوبت باید تاریخ و زمان معتبر همراه با منطقه‌ی زمانی باشد."
+    ),
+    "invalid_appointment_notes": "توضیحات نوبت باید حداکثر ۱۰۰۰ نویسه باشد.",
     "invalid_medication_name": "نام دارو باید بین ۱ تا ۱۲۰ نویسه باشد.",
     "invalid_medication_notes": "توضیحات دارو باید حداکثر ۱۰۰۰ نویسه باشد.",
     "invalid_dose_amount": "مقدار دوز باید بین ۱ تا ۸۰ نویسه باشد.",
