@@ -101,7 +101,9 @@ def test_method_not_allowed_uses_envelope(probe_client: TestClient) -> None:
     assert response.json()["error"]["details"] is None
 
 
-def test_unexpected_error_hides_internal_details(probe_client: TestClient) -> None:
+def test_unexpected_error_hides_internal_details(
+    probe_client: TestClient, caplog: pytest.LogCaptureFixture
+) -> None:
     response = probe_client.get("/boom")
 
     assert response.status_code == 500
@@ -113,3 +115,4 @@ def test_unexpected_error_hides_internal_details(probe_client: TestClient) -> No
         }
     }
     assert "secret internal detail" not in response.text
+    assert "secret internal detail" not in caplog.text

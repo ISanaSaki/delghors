@@ -231,10 +231,9 @@ async def list_care_profiles(
         {profile.id for profile, _, _, _ in rows if profile.status == "active"},
         key=str,
     )
-    for profile_id in active_ids:
-        locked = await care_repo.get_profile_for_update(db, profile_id)
-        if locked is not None and locked.status == "active":
-            await doses_generation.run_generation_profile(db, locked, now=now)
+    if active_ids:
+        locked_profiles = await care_repo.get_profiles_for_update(db, active_ids)
+        await doses_generation.run_generation_profiles(db, locked_profiles, now=now)
     await db.commit()
 
     return PaginatedCareProfiles(

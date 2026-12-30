@@ -25,6 +25,20 @@ async def get_profile_for_update(
     return result.scalar_one_or_none()
 
 
+async def get_profiles_for_update(
+    session: AsyncSession, profile_ids: list[UUID]
+) -> list[CareProfile]:
+    if not profile_ids:
+        return []
+    result = await session.execute(
+        select(CareProfile)
+        .where(CareProfile.id.in_(profile_ids))
+        .order_by(CareProfile.id.asc())
+        .with_for_update()
+    )
+    return list(result.scalars().all())
+
+
 async def get_expired_drafts_for_update(
     session: AsyncSession, now: datetime
 ) -> list[CareProfile]:

@@ -4,7 +4,7 @@ from typing import Any
 from uuid import UUID, uuid4
 from zoneinfo import ZoneInfo
 
-from sqlalchemy import update
+from sqlalchemy import or_, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm.attributes import set_committed_value
 
@@ -20,7 +20,7 @@ from app.db.mixins import set_updated_at
 from app.modules.care_profiles.models import CareProfile
 from app.modules.doses import repository as doses_repo
 from app.modules.medications import service as medications_service
-from app.modules.medications.models import Schedule
+from app.modules.medications.models import Medication, Schedule
 
 
 def _parse_local_time(value: str) -> time:
@@ -107,6 +107,68 @@ def _event_row(
     }
 
 
+def _catch_up_rows(
+    profile: CareProfile,
+    schedules: list[tuple[Medication, Schedule]],
+    *,
+    now: datetime,
+    tz: ZoneInfo,
+) -> list[dict[str, Any]]:
+    watermark = profile.dose_generated_through or profile.activated_at or now
+    rows: list[dict[str, Any]] = []
+    if now <= watermark:
+        return rows
+    for medication, schedule in schedules:
+        for instant, local_date, local_time in iter_occurrences(
+            schedule, tz, watermark, now
+        ):
+            rows.append(
+                _event_row(
+                    profile,
+                    medication.id,
+                    schedule,
+                    scheduled_at=instant,
+                    local_date=local_date,
+                    local_time=local_time,
+                    status="unknown",
+                    now=now,
+                    tz=tz,
+                )
+            )
+    return rows
+
+
+def _future_rows(
+    profile: CareProfile,
+    schedules: list[tuple[Medication, Schedule]],
+    *,
+    now: datetime,
+    tz: ZoneInfo,
+) -> list[dict[str, Any]]:
+    horizon_end = horizon_end_utc(now, tz)
+    if horizon_end <= now:
+        return []
+    rows: list[dict[str, Any]] = []
+    for medication, schedule in schedules:
+        for instant, local_date, local_time in iter_occurrences(
+            schedule, tz, now, horizon_end
+        ):
+            rows.append(
+                _event_row(
+                    profile,
+                    medication.id,
+                    schedule,
+                    scheduled_at=instant,
+                    local_date=local_date,
+                    local_time=local_time,
+                    status="scheduled",
+                    now=now,
+                    tz=tz,
+                )
+            )
+    return rows
+
+
 async def _advance_watermark(
     db: AsyncSession, profile: CareProfile, *, now: datetime
 ) -> None:
@@ -138,27 +200,10 @@ async def catch_up_profile(
     if watermark is None:
         watermark = profile.activated_at or now
     if now > watermark:
-        rows: list[dict[str, Any]] = []
         schedules = await medications_service.active_schedules_for_profile(
             db, profile.id
         )
-        for medication, schedule in schedules:
-            for instant, local_date, local_time in iter_occurrences(
-                schedule, active_tz, watermark, now
-            ):
-                rows.append(
-                    _event_row(
-                        profile,
-                        medication.id,
-                        schedule,
-                        scheduled_at=instant,
-                        local_date=local_date,
-                        local_time=local_time,
-                        status="unknown",
-                        now=now,
-                        tz=active_tz,
-                    )
-                )
+        rows = _catch_up_rows(profile, schedules, now=now, tz=active_tz)
         await doses_repo.insert_events_no_conflict(db, rows)
     await _advance_watermark(db, profile, now=now)
 
@@ -175,25 +220,8 @@ async def generate_future_profile(
     horizon_end = horizon_end_utc(now, active_tz)
     if horizon_end <= now:
         return
-    rows: list[dict[str, Any]] = []
     schedules = await medications_service.active_schedules_for_profile(db, profile.id)
-    for medication, schedule in schedules:
-        for instant, local_date, local_time in iter_occurrences(
-            schedule, active_tz, now, horizon_end
-        ):
-            rows.append(
-                _event_row(
-                    profile,
-                    medication.id,
-                    schedule,
-                    scheduled_at=instant,
-                    local_date=local_date,
-                    local_time=local_time,
-                    status="scheduled",
-                    now=now,
-                    tz=active_tz,
-                )
-            )
+    rows = _future_rows(profile, schedules, now=now, tz=active_tz)
     await doses_repo.insert_events_no_conflict(db, rows)
 
 
@@ -201,11 +229,57 @@ async def run_generation_profile(
     db: AsyncSession, profile: CareProfile, *, now: datetime
 ) -> None:
     """Run catch-up and future generation for an active, locked profile."""
-    if profile.status != "active":
+    await run_generation_profiles(db, [profile], now=now)
+
+
+async def run_generation_profiles(
+    db: AsyncSession, profiles: list[CareProfile], *, now: datetime
+) -> None:
+    """Generate doses for a batch of active, already-locked profiles."""
+    active_profiles = [profile for profile in profiles if profile.status == "active"]
+    if not active_profiles:
         return
-    tz = get_timezone(profile.timezone)
-    await catch_up_profile(db, profile, now=now, tz=tz)
-    await generate_future_profile(db, profile, now=now, tz=tz)
+
+    profile_ids = [profile.id for profile in active_profiles]
+    schedules_by_profile: dict[UUID, list[tuple[Medication, Schedule]]] = defaultdict(
+        list
+    )
+    for medication, schedule in await medications_service.active_schedules_for_profiles(
+        db, profile_ids
+    ):
+        schedules_by_profile[medication.care_profile_id].append((medication, schedule))
+
+    rows: list[dict[str, Any]] = []
+    watermark_profile_ids: list[UUID] = []
+    for profile in active_profiles:
+        tz = get_timezone(profile.timezone)
+        schedules = schedules_by_profile[profile.id]
+        rows.extend(_catch_up_rows(profile, schedules, now=now, tz=tz))
+        rows.extend(_future_rows(profile, schedules, now=now, tz=tz))
+        watermark = profile.dose_generated_through or profile.activated_at or now
+        if now > watermark:
+            watermark_profile_ids.append(profile.id)
+
+    await doses_repo.insert_events_no_conflict(db, rows)
+    if watermark_profile_ids:
+        await db.execute(
+            update(CareProfile)
+            .where(
+                CareProfile.id.in_(watermark_profile_ids),
+                or_(
+                    CareProfile.dose_generated_through.is_(None),
+                    CareProfile.dose_generated_through < now,
+                ),
+            )
+            .values(
+                dose_generated_through=now,
+                updated_at=CareProfile.updated_at,
+            )
+            .execution_options(synchronize_session=False)
+        )
+        for profile in active_profiles:
+            if profile.id in watermark_profile_ids:
+                set_committed_value(profile, "dose_generated_through", now)
 
 
 async def refresh_future_snapshots(
@@ -230,6 +304,8 @@ async def duplicate_today_medications(
     *,
     new_timezone: str,
     now: datetime,
+    schedule_overrides: dict[UUID, Schedule] | None = None,
+    schedule_additions: list[tuple[Medication, Schedule]] | None = None,
 ) -> list[dict[str, Any]]:
     """Return medications for the C7 same-day duplicate warning, if any."""
     tz = get_timezone(new_timezone)
@@ -238,6 +314,13 @@ async def duplicate_today_medications(
     occurrence_end = next_day_start - timedelta(microseconds=1)
 
     schedules = await medications_service.active_schedules_for_profile(db, profile.id)
+    if schedule_overrides:
+        schedules = [
+            (medication, schedule_overrides.get(schedule.id, schedule))
+            for medication, schedule in schedules
+        ]
+    if schedule_additions:
+        schedules.extend(schedule_additions)
     medications_by_id = {medication.id: medication for medication, _ in schedules}
     candidates: dict[UUID, set[datetime]] = defaultdict(set)
     for medication, schedule in schedules:

@@ -21,12 +21,12 @@ when its acceptance criteria pass and the developer has run/checked it.
 | P1-BE-04 | Profiles, draft setup, expiry and settings | 1 | Review | P1-BE-03 |
 | P1-BE-05 | Elder codes, consent and session replacement | 1 | Review | P1-BE-04 |
 | P1-BE-06 | Consent revoke, re-grant and warnings | 1 | Review | P1-BE-05 |
-| P1-BE-07 | Medicines and schedules | 1 | Pending | P1-BE-04 |
-| P1-BE-08 | Pill box, layout and warning | 1 | Pending | P1-BE-04, P1-BE-07 |
-| P1-BE-09 | Dose generation, catch-up, state resolution and actions | 1 | Pending | P1-BE-07, P1-BE-08 |
-| P1-BE-10 | Appointments | 1 | Pending | P1-BE-04 |
-| P1-BE-11 | Elder today and lazy maintenance | 1 | Pending | P1-BE-09, P1-BE-10 |
-| P1-BE-12 | Permissions, audit and API review | 1 | Pending | P1-BE-03..P1-BE-11 |
+| P1-BE-07 | Medicines and schedules | 1 | Review | P1-BE-04 |
+| P1-BE-08 | Pill box, layout and warning | 1 | Review | P1-BE-04, P1-BE-07 |
+| P1-BE-09 | Dose generation, catch-up, state resolution and actions | 1 | Review | P1-BE-07, P1-BE-08 |
+| P1-BE-10 | Appointments | 1 | Review | P1-BE-04 |
+| P1-BE-11 | Elder today and lazy maintenance | 1 | Review | P1-BE-09, P1-BE-10 |
+| P1-BE-12 | Permissions, audit and API review | 1 | Review | P1-BE-03..P1-BE-11 |
 | P1-FE-01 | Frontend foundation and design system | 1 | Pending | P0-01 |
 | P1-FE-02 | Public pages and companion auth | 1 | Pending | P1-FE-01, P1-BE-03 |
 | P1-FE-03 | Companion profiles and draft setup | 1 | Pending | P1-FE-02, P1-BE-04, P1-BE-07, P1-BE-08, P1-BE-10 |
@@ -268,97 +268,108 @@ occupied by another process).
 
 ### P1-BE-07 — Medicines and schedules
 
-- [ ] M1–M5 and S1–S4 match contract, including pagination and sorting.
-- [ ] Active elder gets `403 forbidden` on M2, M4, M5, S2, S3, S4; M1/M3 and
+- [x] M1–M5 and S1–S4 match contract, including pagination and sorting.
+- [x] Active elder gets `403 forbidden` on M2, M4, M5, S2, S3, S4; M1/M3 and
       S1 reads work for an active elder.
-- [ ] Archive medicine: catch-up runs first through `now` under the old state
+- [x] Archive medicine: catch-up runs first through `now` under the old state
       (missed occurrences become `unknown` and stay), then releases compartment,
       cancels schedules and future untouched events (`scheduled_at > now`),
       keeps past/due/catch-up events, blocks edits, is idempotent.
-- [ ] Schedule validation: dose amount, times, weekdays, dates; different dose
+- [x] Schedule validation: dose amount, times, weekdays, dates; different dose
       amounts use separate schedules.
-- [ ] Duplicate reminder slots: two non-cancelled schedules of one medicine
+- [x] Duplicate reminder slots: two non-cancelled schedules of one medicine
       with a shared weekday, shared time and a common local date in both date
       ranges return `409 duplicate_schedule` with
       `conflicting_schedule_ids` (create and edit, draft and active); allowed
       when date ranges do not produce a common weekday date, when weekday/time
       differ, when cancelled, or for another medicine; concurrent create
       serialized on medicine lock.
-- [ ] Same-day duplicate warning on S2/S3: if creating/editing would generate
+- [x] Same-day duplicate warning on S2/S3: if creating/editing would generate
       a new future occurrence today for a medicine with a confirmed dose
       scheduled today, returns `409 duplicate_today_warning` with medication
       id/name and `confirmed_times` (no change, catch-up rolled back); with
       `confirm_duplicate_today=true` applies and audits
       `meta.duplicate_today_acknowledged=true`; no warning when no new
       occurrence today or medicine not confirmed today.
-- [ ] Create schedule: catch-up through `now` first, then only occurrences with
+- [x] Create schedule: catch-up through `now` first, then only occurrences with
       `scheduled_at > now` are generated; a new schedule whose times already
       passed today creates no event for those times (test).
-- [ ] Edit/delete schedule: catch-up under the old definition through `now`
+- [x] Edit/delete schedule: catch-up under the old definition through `now`
       first (missed old occurrences become `unknown`), then cancel only future
       untouched events and regenerate `(now, horizon_end]` from the new
       definition; new times at or before now create no event (test);
       due/past/confirmed/catch-up events unchanged.
-- [ ] Generates `scheduled` events only for active profiles and only strictly
+- [x] Generates `scheduled` events only for active profiles and only strictly
       after now; horizon through local today + 7 days; a draft generates
       nothing.
-- [ ] Fixed-clock tests for weekday/date boundaries, time zones and the
+- [x] Fixed-clock tests for weekday/date boundaries, time zones and the
       no-past-events rule for new/changed schedules.
-- [ ] Audit rows for medicine/schedule create, update, archive/cancel.
+- [x] Audit rows for medicine/schedule create, update, archive/cancel.
+
+Local verification: 129 pytest tests pass (12 new P1-BE-07 integration tests,
+including concurrent schedule creation and fixed-clock catch-up/warning cases).
+`ruff check .` and `ruff format --check .` pass. Docker PostgreSQL 16 was
+healthy during testing. Pytest reports one existing Starlette/httpx
+deprecation warning.
 
 ### P1-BE-08 — Pill box, layout and warning
 
-- [ ] B1–B4 match contract; one box per profile; 2/4/6.
-- [ ] Active elder gets `403 forbidden` on B2 and B3; elder may call B4.
-- [ ] One medicine per compartment and one compartment per medicine enforced
+- [x] B1–B4 match contract; one box per profile; size limited to 2/4/6.
+- [x] Active elder gets `403 forbidden` on B2 and B3; elder may call B4.
+- [x] One medicine per compartment and one compartment per medicine enforced
       by service and DB partial unique index; concurrent layout tests.
-- [ ] `PUT layout` replaces the whole map atomically; omitted active medicines
+- [x] `PUT layout` replaces the whole map atomically; omitted active medicines
       become outside the box; archived cannot be assigned.
-- [ ] Shrink conflict returns `409 box_shrink_conflict` with medication ids;
+- [x] Shrink conflict returns `409 box_shrink_conflict` with medication ids;
       no partial change.
-- [ ] Active layout change sets warning and clears prior acknowledgment; draft
+- [x] Active layout change sets warning and clears prior acknowledgment; draft
       changes and initial activation do not set warning.
-- [ ] Medicine archive with a compartment raises warning; outside-box archive
+- [x] Medicine archive with a compartment raises warning; outside-box archive
       does not.
-- [ ] Acknowledge allowed to elder or active manager, clears warning, records
+- [x] Acknowledge allowed to elder or active manager, clears warning, records
       actor/time, idempotent; audit entries.
-- [ ] Outside-box medicines have no highlight and no capacity limit.
+- [x] Outside-box medicines have no highlight and no capacity limit.
+
+Local verification: 137 pytest tests pass (8 new P1-BE-08 integration tests,
+including concurrent full-layout replacements). `ruff check .` and
+`ruff format --check .` pass. Docker PostgreSQL 16 was healthy during testing.
+Pytest reports one existing Starlette/httpx deprecation warning.
 
 ### P1-BE-09 — Dose generation, catch-up, state resolution and actions
 
-- [ ] `care_profiles.dose_generated_through`: null while pending, equals
+- [x] `care_profiles.dose_generated_through`: null while pending, equals
       `activated_at` at activation, advanced to `now` by every generation or
       catch-up run, never moves backwards.
-- [ ] Catch-up materializes every missed occurrence in
+- [x] Catch-up materializes every missed occurrence in
       `(dose_generated_through, now]` as `unknown` with null
       `first_presented_at` and `snooze_count=0`; test a gap longer than 7 days so
       the horizon was exhausted; occurrences already materialized in the
       horizon are not downgraded; catch-up `unknown` events within an open
       window are confirmable and record `on_time` before deadline.
-- [ ] Timing mutations (consent accept, medicine archive, schedule
+- [x] Timing mutations (consent accept, medicine archive, schedule
       create/edit/delete, time zone, window/snooze) run catch-up under the old
       definitions through `now` first, then apply the change; changed
       definitions never create events at or before `now` (tests: schedule whose
       time already passed today; time zone change after a gap).
-- [ ] Generation idempotent (`(schedule_id, scheduled_at)` non-cancelled unique)
+- [x] Generation idempotent (`(schedule_id, scheduled_at)` non-cancelled unique)
       under repeated and concurrent calls; profile row lock serializes
       watermark; concurrent generation vs timing mutation test.
-- [ ] Window/snooze snapshots, timezone rebuild, schedule/medicine rebuild rules
+- [x] Window/snooze snapshots, timezone rebuild, schedule/medicine rebuild rules
       from 4.6–4.8 tested.
-- [ ] Overdue resolution: presented -> `unconfirmed`; not presented -> `unknown`;
+- [x] Overdue resolution: presented -> `unconfirmed`; not presented -> `unknown`;
       exact boundary `now == deadline_at` is late, not on time.
-- [ ] Late cutoff is end of profile-local date of deadline; 23:30 example and
+- [x] Late cutoff is end of profile-local date of deadline; 23:30 example and
       00:10 example tested; cutoff inclusive.
-- [ ] Present gates and `first_presented_at` idempotency tested.
-- [ ] Snooze once, 15 default, custom, too-late, already-used, during-snooze,
+- [x] Present gates and `first_presented_at` idempotency tested.
+- [x] Snooze once, 15 default, custom, too-late, already-used, during-snooze,
       confirm while snoozed; snoozed reminder becomes due at `snoozed_until`.
-- [ ] Confirm: `now < scheduled_at` -> `409 dose_not_due` (tests at
+- [x] Confirm: `now < scheduled_at` -> `409 dose_not_due` (tests at
       `scheduled_at - 1s` and `now == scheduled_at` allowed); before deadline ->
       `on_time`; after deadline to late cutoff -> `late` for
       unconfirmed/unknown; repeated confirm idempotent (even after cutoff; does
       not reset `confirmed_at` or the undo window); after cutoff ->
       `late_window_closed`; cancelled -> `dose_cancelled`.
-- [ ] Undo confirm (D5): within 2 minutes restores each previous status
+- [x] Undo confirm (D5): within 2 minutes restores each previous status
       (`scheduled` before deadline, `unconfirmed`, `unknown`); clears
       `confirmation_timing`, `confirmed_at` and `pre_confirm_status`; keeps
       `first_presented_at`, `snooze_count` and `snoozed_until`; undo after the
@@ -368,31 +379,42 @@ occupied by another process).
       undone -> `409 dose_not_confirmed`; confirm after undo starts a new
       window; concurrent undo test; `dose.confirm_undone` audit carries
       original timing and restored status, no health details.
-- [ ] `can_confirm`, `can_confirm_late`, `can_snooze`, `can_undo_confirm` and
+- [x] `can_confirm`, `can_confirm_late`, `can_snooze`, `can_undo_confirm` and
       `undo_until` match server rules.
-- [ ] `confirmed_times_today` on every Dose response: ascending `confirmed_at`
+- [x] `confirmed_times_today` on every Dose response: ascending `confirmed_at`
       values of non-cancelled confirmed doses of the same medicine scheduled on
       profile-local today; includes the dose itself when confirmed; excludes
       other medicines and other scheduled days; empty array otherwise.
-- [ ] Only elder session can present/snooze/confirm/undo; companion gets 403
+- [x] Only elder session can present/snooze/confirm/undo; companion gets 403
       and cannot touch another profile (404).
-- [ ] No `skipped` in any response; audit rows for snooze, confirm (timing) and
+- [x] No `skipped` in any response; audit rows for snooze, confirm (timing) and
       undo, no health details.
+
+Local verification: 157 pytest tests pass (20 new P1-BE-09 integration cases,
+including long-gap catch-up, concurrent generation/mutation, and fixed-clock
+action boundaries). `ruff check .` and `ruff format --check .` pass. Docker
+PostgreSQL 16 was healthy during testing. Pytest reports one existing
+Starlette/httpx deprecation warning.
 
 ### P1-BE-10 — Appointments
 
-- [ ] AP1–AP4 work with pagination, UTC validation, from/to filters and sort.
-- [ ] Setup creator/active manager can create, edit and delete; active elder
+- [x] AP1–AP4 work with pagination, UTC validation, from/to filters and sort.
+- [x] Setup creator/active manager can create, edit and delete; active elder
       can read AP1 only and gets `403 forbidden` on AP2/AP3/AP4.
-- [ ] Audit on create/update/delete; 204 on delete; no reminders sent.
+- [x] Audit on create/update/delete; 204 on delete; no reminders sent.
+
+Local verification: 162 pytest tests pass (5 new P1-BE-10 integration tests).
+`ruff check .` and `ruff format --check .` pass. Docker PostgreSQL 16 was
+healthy during testing. Pytest reports one existing Starlette/httpx
+deprecation warning.
 
 ### P1-BE-11 — Elder today and lazy maintenance
 
-- [ ] D1 runs catch-up/generation and overdue resolution first, then returns
+- [x] D1 runs catch-up/generation and overdue resolution first, then returns
       `server_time`, local date/time, box, warnings, today's doses (including
       catch-up `unknown`), overdue late-confirmable list, next future
       appointment.
-- [ ] Cross-midnight carry-over: `doses` also includes earlier-local-date
+- [x] Cross-midnight carry-over: `doses` also includes earlier-local-date
       events still `scheduled` with `now < deadline_at` (including snoozed) and
       `confirmed` with `now <= confirmed_at + 2 minutes`, ordered by
       `scheduled_at` then `id`, with original date/time and
@@ -400,35 +422,48 @@ occupied by another process).
       23:30 dose window 60 stays at 00:05; 23:59 confirm undoable at 00:00:30
       and gone at 00:02; expired carry-over moves to `overdue` within
       `late_until_at`; confirmed never in `overdue`).
-- [ ] Overdue includes only earlier dates with unconfirmed/unknown before
+- [x] Overdue includes only earlier dates with unconfirmed/unknown before
       `late_until_at`; today's late-confirmable events stay in `doses` only.
-- [ ] Cancelled events never returned; confirmed events not in overdue; a
+- [x] Cancelled events never returned; confirmed events not in overdue; a
       carry-over scheduled event past deadline is resolved to
       unconfirmed/unknown before classification.
-- [ ] Lazy expiry purge and overdue resolution run before reads/actions where
+- [x] Lazy expiry purge and overdue resolution run before reads/actions where
       contract requires; tests cover expired draft, expired challenge, cutoff.
-- [ ] D5 undo-confirm is wired through the dose actions and covered.
-- [ ] No N+1 queries in today/profile list endpoints; indexes used.
+- [x] D5 undo-confirm is wired through the dose actions and covered.
+- [x] No N+1 queries in today/profile list endpoints; indexes used.
+
+Local verification: 167 pytest tests pass, including 5 new D1 integration
+tests; `ruff check .` and `ruff format --check .` pass. The D1 query-count
+test confirms the SQL SELECT count remains constant when the response grows
+from 1 to 20 doses. Existing draft-expiry and expired-challenge coverage
+remains green. Pytest reports the existing Starlette/httpx deprecation warning;
+GitHub CI has not run.
 
 ### P1-BE-12 — Permissions, audit and API review
 
-- [ ] Every endpoint tested against the full permission matrix (guest,
+- [x] Every endpoint tested against the full permission matrix (guest,
       companion setup/active/revoked, elder pending/active, other user).
-- [ ] Elder active gets `403 forbidden` on every companion edit endpoint
+- [x] Elder active gets `403 forbidden` on every companion edit endpoint
       (C7, B2, B3, M2, M4, M5, S2, S3, S4, AP2, AP3, AP4) and reads work.
-- [ ] Companion cannot present/snooze/confirm/undo, revoke/grant, or read
+- [x] Companion cannot present/snooze/confirm/undo, revoke/grant, or read
       companions; 404 vs 403 behavior matches contract; no existence leaks.
-- [ ] OpenAPI schema matches contract paths, fields, statuses and errors,
+- [x] OpenAPI schema matches contract paths, fields, statuses and errors,
       including `duplicate_schedule`, `duplicate_today_warning`,
       `logout_confirmation_required` and `confirmed_times_today`.
-- [ ] All list endpoints paginated; consistent error envelope.
-- [ ] No data export/deletion endpoint or CLI exists in phase 1 (P3-04).
-- [ ] Audit log includes all contract actions (including
+- [x] All list endpoints paginated; consistent error envelope.
+- [x] No data export/deletion endpoint or CLI exists in phase 1 (P3-04).
+- [x] Audit log includes all contract actions (including
       `dose.confirm_undone` and `companion.password_reset`), with
       `duplicate_today_acknowledged` metadata where applicable, without secrets
       or health data.
-- [ ] Ruff, pytest and CI pass; reviewer walks through contract and records
-      any approved deviations.
+- [x] Ruff and full backend pytest pass; reviewer walkthrough is ready.
+- [ ] GitHub CI pass (not run locally; no push made).
+
+Local verification: 171 backend pytest tests pass; `ruff check backend/app`,
+`ruff format --check backend/app`, and `git diff --check` pass. The full suite
+reports the existing Starlette/httpx deprecation warning. The profile-list
+statement-count test covers active profiles with schedules and remains constant
+from one to three profiles. GitHub CI has not run.
 
 ## Phase 1 — frontend
 

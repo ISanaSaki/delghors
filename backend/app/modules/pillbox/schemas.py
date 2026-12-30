@@ -26,3 +26,16 @@ class PillBoxView(BaseModel):
     layout_changed_at: UtcDatetime | None
     layout_acknowledged_at: UtcDatetime | None
     layout_acknowledged_by: PillBoxAcknowledgedBy | None
+
+
+class PillBoxSizeUpdateRequest(BaseModel):
+    size: int
+
+
+class PillBoxLayoutAssignment(BaseModel):
+    compartment_number: int
+    medication_id: UUID
+
+
+class PillBoxLayoutUpdateRequest(BaseModel):
+    assignments: list[PillBoxLayoutAssignment]

@@ -1,12 +1,13 @@
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime, timedelta
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import select, text, update
+from sqlalchemy import and_, case, or_, select, text, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.doses.models import DoseEvent
+from app.modules.medications.models import Medication
 
 _INSERT_CHUNK_SIZE = 500
 
@@ -52,6 +53,96 @@ async def list_future_scheduled(
         .order_by(DoseEvent.scheduled_at.asc(), DoseEvent.id.asc())
     )
     return list(result.scalars().all())
+
+
+async def get_event_for_profile(
+    session: AsyncSession,
+    profile_id: UUID,
+    event_id: UUID,
+    *,
+    for_update: bool = False,
+) -> DoseEvent | None:
+    statement = select(DoseEvent).where(
+        DoseEvent.care_profile_id == profile_id,
+        DoseEvent.id == event_id,
+    )
+    if for_update:
+        statement = statement.with_for_update()
+    result = await session.execute(statement)
+    return result.scalar_one_or_none()
+
+
+async def resolve_overdue_for_profile(
+    session: AsyncSession, profile_id: UUID, *, now: datetime
+) -> None:
+    await session.execute(
+        update(DoseEvent)
+        .where(
+            DoseEvent.care_profile_id == profile_id,
+            DoseEvent.status == "scheduled",
+            DoseEvent.deadline_at <= now,
+        )
+        .values(
+            status=case(
+                (DoseEvent.first_presented_at.is_not(None), "unconfirmed"),
+                else_="unknown",
+            ),
+            updated_at=now,
+        )
+        .execution_options(synchronize_session=False)
+    )
+
+
+async def list_today_and_carry_over(
+    session: AsyncSession,
+    profile_id: UUID,
+    *,
+    local_today: date,
+    now: datetime,
+) -> list[tuple[DoseEvent, Medication]]:
+    carry_over = and_(
+        DoseEvent.scheduled_local_date < local_today,
+        or_(
+            and_(DoseEvent.status == "scheduled", DoseEvent.deadline_at > now),
+            and_(
+                DoseEvent.status == "confirmed",
+                DoseEvent.confirmed_at.is_not(None),
+                DoseEvent.confirmed_at >= now - timedelta(minutes=2),
+            ),
+        ),
+    )
+    result = await session.execute(
+        select(DoseEvent, Medication)
+        .join(Medication, Medication.id == DoseEvent.medication_id)
+        .where(
+            DoseEvent.care_profile_id == profile_id,
+            DoseEvent.status != "cancelled",
+            or_(DoseEvent.scheduled_local_date == local_today, carry_over),
+        )
+        .order_by(DoseEvent.scheduled_at.asc(), DoseEvent.id.asc())
+    )
+    return [(row[0], row[1]) for row in result.all()]
+
+
+async def list_overdue_for_profile(
+    session: AsyncSession,
+    profile_id: UUID,
+    *,
+    local_today: date,
+    now: datetime,
+) -> list[tuple[DoseEvent, Medication]]:
+    result = await session.execute(
+        select(DoseEvent, Medication)
+        .join(Medication, Medication.id == DoseEvent.medication_id)
+        .where(
+            DoseEvent.care_profile_id == profile_id,
+            DoseEvent.scheduled_local_date < local_today,
+            DoseEvent.status.in_(("unconfirmed", "unknown")),
+            DoseEvent.late_until_at >= now,
+        )
+        .order_by(DoseEvent.scheduled_at.asc(), DoseEvent.id.asc())
+    )
+    return [(row[0], row[1]) for row in result.all()]
 
 
 async def non_cancelled_event_keys(

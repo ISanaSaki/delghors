@@ -4,9 +4,21 @@ from typing import Any
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from pydantic import BaseModel, Field
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 logger = logging.getLogger(__name__)
+
+_ERROR_DESCRIPTIONS = {
+    400: "The request body is malformed.",
+    401: "Authentication is required or the session is invalid.",
+    403: "The authenticated actor is not allowed to perform this action.",
+    404: "The requested resource is not available.",
+    409: "The request conflicts with the current resource state.",
+    422: "The request fields are invalid.",
+    429: "The request rate limit was exceeded.",
+    500: "An unexpected server error occurred.",
+}
 
 _GENERIC_MESSAGES: dict[int, tuple[str, str]] = {
     400: ("bad_request", "درخواست نامعتبر است."),
@@ -17,6 +29,41 @@ _GENERIC_MESSAGES: dict[int, tuple[str, str]] = {
     409: ("conflict", "این درخواست با وضعیت فعلی سازگار نیست."),
     429: ("rate_limited", "تعداد درخواست‌ها زیاد است؛ کمی بعد دوباره تلاش کنید."),
 }
+
+
+class ErrorDetail(BaseModel):
+    code: str = Field(
+        description="Stable machine-readable error code.",
+        examples=[
+            "unauthorized",
+            "forbidden",
+            "not_found",
+            "profile_not_active",
+            "duplicate_schedule",
+            "duplicate_today_warning",
+            "logout_confirmation_required",
+            "dose_not_due",
+            "dose_not_found",
+            "validation_error",
+        ],
+    )
+    message: str
+    details: Any
+
+
+class ErrorEnvelope(BaseModel):
+    error: ErrorDetail
+
+
+def error_responses(*status_codes: int) -> dict[int, dict[str, Any]]:
+    return {
+        status_code: {
+            "model": ErrorEnvelope,
+            "description": _ERROR_DESCRIPTIONS[status_code],
+        }
+        for status_code in status_codes
+    }
+
 
 _FIELD_MESSAGES: dict[str, str] = {
     "missing": "این فیلد الزامی است.",
@@ -39,6 +86,26 @@ _FIELD_MESSAGES: dict[str, str] = {
     "invalid_snooze": "مدت «بعداً» باید بین ۵ تا ۶۰ دقیقه باشد.",
     "invalid_snooze_window": "مدت «بعداً» باید کمتر از پنجره‌ی زمانی دوز باشد.",
     "invalid_pill_box_size": "اندازه‌ی جعبه باید ۲، ۴ یا ۶ باشد.",
+    "invalid_doctor_name": "نام پزشک باید بین ۱ تا ۱۲۰ نویسه باشد.",
+    "invalid_specialty": "تخصص باید حداکثر ۱۲۰ نویسه باشد.",
+    "invalid_location": "نشانی باید حداکثر ۲۰۰ نویسه باشد.",
+    "invalid_appointment_datetime": (
+        "زمان نوبت باید تاریخ و زمان معتبر همراه با منطقه‌ی زمانی باشد."
+    ),
+    "invalid_appointment_notes": "توضیحات نوبت باید حداکثر ۱۰۰۰ نویسه باشد.",
+    "invalid_medication_name": "نام دارو باید بین ۱ تا ۱۲۰ نویسه باشد.",
+    "invalid_medication_notes": "توضیحات دارو باید حداکثر ۱۰۰۰ نویسه باشد.",
+    "invalid_dose_amount": "مقدار دوز باید بین ۱ تا ۸۰ نویسه باشد.",
+    "invalid_time": "زمان باید به قالب HH:MM باشد.",
+    "invalid_times": ("زمان‌ها باید بین ۱ تا ۱۲ مقدار یکتا و به قالب HH:MM باشند."),
+    "invalid_weekdays": (
+        "روزهای هفته باید فهرستی یکتا و غیرخالی از اعداد ۱ تا ۷ باشند."
+    ),
+    "invalid_start_date": "تاریخ شروع باید تاریخ معتبر YYYY-MM-DD باشد.",
+    "invalid_date_range": "تاریخ پایان باید برابر یا بعد از تاریخ شروع باشد.",
+    "date_parsing": "تاریخ باید به قالب YYYY-MM-DD باشد.",
+    "date_from_datetime_parsing": "تاریخ باید به قالب YYYY-MM-DD باشد.",
+    "date_type": "تاریخ باید به قالب YYYY-MM-DD باشد.",
     "literal_error": "مقدار باید یکی از گزینه‌های مجاز باشد.",
 }
 
@@ -143,5 +210,5 @@ def register_error_handlers(app: FastAPI) -> None:
     async def handle_unexpected_error(
         _request: Request, exc: Exception
     ) -> JSONResponse:
-        logger.exception("Unhandled server error", exc_info=exc)
+        logger.error("Unhandled server error (%s)", type(exc).__name__)
         return error_response(500, "internal_error", "خطای داخلی سرور.")

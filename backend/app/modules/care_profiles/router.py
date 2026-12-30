@@ -4,6 +4,7 @@ from uuid import UUID
 from fastapi import APIRouter, Query, Response, status
 
 from app.api.v1.deps import AppSettings, CurrentAuth, DbSession, Now
+from app.core.errors import error_responses
 from app.modules.auth.cookies import clear_auth_cookies
 from app.modules.care_profiles import companions as companions_service
 from app.modules.care_profiles import consent as consent_service
@@ -23,11 +24,23 @@ from app.modules.care_profiles.schemas import (
     ProfileDetail,
 )
 
-router = APIRouter(prefix="/care-profiles", tags=["care-profiles"])
-consent_router = APIRouter(prefix="/elder/consent", tags=["consent"])
+router = APIRouter(
+    prefix="/care-profiles",
+    tags=["care-profiles"],
+    responses=error_responses(500),
+)
+consent_router = APIRouter(
+    prefix="/elder/consent",
+    tags=["consent"],
+    responses=error_responses(500),
+)
 
 
-@router.get("", response_model=PaginatedCareProfiles)
+@router.get(
+    "",
+    response_model=PaginatedCareProfiles,
+    responses=error_responses(401, 403, 422),
+)
 async def list_care_profiles(
     auth: CurrentAuth,
     db: DbSession,
@@ -44,6 +57,7 @@ async def list_care_profiles(
     "",
     response_model=ProfileDetail,
     status_code=status.HTTP_201_CREATED,
+    responses=error_responses(400, 401, 403, 409, 422),
 )
 async def create_care_profile(
     payload: CareProfileCreateRequest,
@@ -57,7 +71,11 @@ async def create_care_profile(
     )
 
 
-@router.get("/{profile_id}", response_model=ProfileDetail)
+@router.get(
+    "/{profile_id}",
+    response_model=ProfileDetail,
+    responses=error_responses(401, 403, 404, 409, 422),
+)
 async def get_care_profile(
     profile_id: UUID,
     auth: CurrentAuth,
@@ -69,7 +87,11 @@ async def get_care_profile(
     )
 
 
-@router.patch("/{profile_id}", response_model=ProfileDetail)
+@router.patch(
+    "/{profile_id}",
+    response_model=ProfileDetail,
+    responses=error_responses(400, 401, 403, 404, 409, 422),
+)
 async def update_care_profile(
     profile_id: UUID,
     payload: CareProfileUpdateRequest,
@@ -86,6 +108,7 @@ async def update_care_profile(
     "/{profile_id}/elder-login-codes",
     response_model=ElderLoginCodeResponse,
     status_code=status.HTTP_201_CREATED,
+    responses=error_responses(401, 403, 404, 409, 422, 429),
 )
 async def create_elder_login_code(
     profile_id: UUID,
@@ -99,7 +122,11 @@ async def create_elder_login_code(
     )
 
 
-@router.get("/{profile_id}/companions", response_model=PaginatedCompanionLinks)
+@router.get(
+    "/{profile_id}/companions",
+    response_model=PaginatedCompanionLinks,
+    responses=error_responses(401, 403, 404, 409, 422),
+)
 async def list_companions(
     profile_id: UUID,
     auth: CurrentAuth,
@@ -121,6 +148,7 @@ async def list_companions(
 @router.post(
     "/{profile_id}/companions/{link_id}/revoke",
     response_model=CompanionLinkView,
+    responses=error_responses(401, 403, 404, 409, 422),
 )
 async def revoke_companion(
     profile_id: UUID,
@@ -141,6 +169,7 @@ async def revoke_companion(
 @router.post(
     "/{profile_id}/companions/{link_id}/grant",
     response_model=CompanionLinkView,
+    responses=error_responses(401, 403, 404, 409, 422),
 )
 async def grant_companion(
     profile_id: UUID,
@@ -158,7 +187,11 @@ async def grant_companion(
     )
 
 
-@consent_router.get("", response_model=ElderConsentResponse)
+@consent_router.get(
+    "",
+    response_model=ElderConsentResponse,
+    responses=error_responses(401, 409),
+)
 async def get_elder_consent(
     auth: CurrentAuth,
     db: DbSession,
@@ -169,6 +202,7 @@ async def get_elder_consent(
 @consent_router.post(
     "",
     response_model=ConsentAcceptResponse | ConsentRejectResponse,
+    responses=error_responses(400, 401, 409, 422),
 )
 async def submit_elder_consent(
     payload: ConsentDecisionRequest,
